@@ -3,12 +3,12 @@ import { GraduationApplicationDto, SubmitGraduationApplicationRequest } from './
 
 export const graduationApi = {
     getApplicationStatus: async (studentId: string): Promise<GraduationApplicationDto> => {
-        const response = await apiClient.get(`/api/student/${studentId}/graduation/status`);
+        const response = await apiClient.get(`/student/${studentId}/graduation/status`);
         return response.data;
     },
     
     submitApplication: async (request: SubmitGraduationApplicationRequest): Promise<GraduationApplicationDto> => {
-        const response = await apiClient.post('/api/student/graduation/apply', request);
+        const response = await apiClient.post('/student/graduation/apply', request);
         return response.data;
     }
 };

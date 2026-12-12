@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { apiClient } from '../apiClient';
 import { StudentProfileViewModel, CourseEnrollmentViewModel } from '@university-erp/domain-viewmodels';
 
 const apiClient = axios.create({

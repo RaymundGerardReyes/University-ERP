@@ -3,7 +3,7 @@ import { GlobalSetting } from './GlobalSettings.types';
 
 export const fetchGlobalSettings = async (): Promise<GlobalSetting[]> => {
   try {
-    const res = await apiClient.get<GlobalSetting[]>('/api/v1/platform/settings');
+    const res = await apiClient.get<GlobalSetting[]>('/platform/settings');
     return res.data || [];
   } catch {
     return [

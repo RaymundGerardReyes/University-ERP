@@ -3,7 +3,7 @@ import { ComplianceRequirement } from './Compliance.types';
 
 export const fetchComplianceRequirements = async (): Promise<ComplianceRequirement[]> => {
   try {
-    const res = await apiClient.get<ComplianceRequirement[]>('/api/v1/governance/compliance');
+    const res = await apiClient.get<ComplianceRequirement[]>('/governance/compliance');
     return res.data || [];
   } catch {
     return [

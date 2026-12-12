@@ -3,7 +3,7 @@ import { EnrollmentHistoryRecordDto } from './EnrollmentHistory.types';
 
 export const enrollmentHistoryApi = {
     getHistory: async (studentId: string): Promise<EnrollmentHistoryRecordDto[]> => {
-        const response = await apiClient.get(`/api/student/${studentId}/enrollment-history`);
+        const response = await apiClient.get(`/student/${studentId}/enrollment-history`);
         return response.data;
     }
 };

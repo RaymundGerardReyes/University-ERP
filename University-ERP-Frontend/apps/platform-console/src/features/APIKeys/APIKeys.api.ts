@@ -3,7 +3,7 @@ import { ApiKey } from './APIKeys.types';
 
 export const fetchApiKeys = async (): Promise<ApiKey[]> => {
   try {
-    const res = await apiClient.get<ApiKey[]>('/api/v1/platform/api-keys');
+    const res = await apiClient.get<ApiKey[]>('/platform/api-keys');
     return res.data || [];
   } catch {
     return [

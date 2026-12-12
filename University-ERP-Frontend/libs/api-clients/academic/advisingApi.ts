@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/advising';
+const BASE_URL = '/academic/advising';
 
 export interface Advisee {
     studentId: string;
@@ -13,7 +13,7 @@ export interface Advisee {
 export const advisingApi = {
     getAdvisees: async (facultyId: string): Promise<Advisee[]> => {
         try {
-            const response = await axios.get<Advisee[]>(`${BASE_URL}/${facultyId}/advisees`);
+            const response = await apiClient.get<Advisee[]>(`${BASE_URL}/${facultyId}/advisees`);
             return response.data;
         } catch (error) {
             throw error;

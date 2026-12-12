@@ -4,7 +4,7 @@ import { TimetableSlotDto } from './Timetable.types';
 export const timetableApi = {
   getTimetable: async (studentId: string): Promise<TimetableSlotDto[]> => {
     try {
-      const response = await apiClient.get<TimetableSlotDto[]>(`/api/v1/academic/timetable/${studentId}`);
+      const response = await apiClient.get<TimetableSlotDto[]>(`/academic/timetable/${studentId}`);
       return response.data;
     } catch {
       return [

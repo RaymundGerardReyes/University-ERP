@@ -3,11 +3,11 @@ import { TransferCredentialDto, CreditTransferRequest } from './TransferDivision
 
 export const transferDivisionApi = {
     getPendingTransfers: async (): Promise<TransferCredentialDto[]> => {
-        const response = await apiClient.get('/api/registrar/transfers/pending');
+        const response = await apiClient.get('/registrar/transfers/pending');
         return response.data;
     },
     
     creditSubjects: async (request: CreditTransferRequest): Promise<void> => {
-        await apiClient.post(`/api/registrar/transfers/${request.transferId}/credit`, request);
+        await apiClient.post(`/registrar/transfers/${request.transferId}/credit`, request);
     }
 };

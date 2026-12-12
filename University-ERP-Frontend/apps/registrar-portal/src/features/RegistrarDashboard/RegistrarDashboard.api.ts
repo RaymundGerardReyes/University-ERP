@@ -3,7 +3,7 @@ import { RegistrarMetricsDto, GetMetricsRequest } from './RegistrarDashboard.typ
 
 export const registrarDashboardApi = {
     getMetrics: async (request: GetMetricsRequest): Promise<RegistrarMetricsDto> => {
-        const response = await apiClient.get('/api/registrar/metrics', { params: request });
+        const response = await apiClient.get('/registrar/metrics', { params: request });
         return response.data;
     }
 };

@@ -3,31 +3,21 @@ import { createLogger } from '@university-erp/core-logger';
 
 const logger = createLogger('workflow-sdk', 'AdmissionWorkflow');
 
-/**
- * Valid stages in the Enterprise Admission Orchestration Workflow.
- * These map to specific backend aggregate behaviors.
- */
-export type AdmissionStage = 
-  | 'DocumentVerification' 
-  | 'InterviewCompletion' 
-  | 'ChairpersonRecommendation' 
-  | 'DeanEndorsement' 
+export type AdmissionStage =
+  | 'DocumentVerification'
+  | 'InterviewCompletion'
+  | 'ChairpersonRecommendation'
+  | 'DeanEndorsement'
   | 'RegistrarEnrollment';
 
 export class AdmissionWorkflow {
-  
-  /**
-   * Advances the admission case to the specified workflow stage.
-   * Internally dispatches the correct role-specific CQRS command.
-   */
   static async advance(admissionId: string, stage: AdmissionStage, remarks?: string): Promise<any> {
     logger.info(`Advancing admission case ${admissionId} to stage: ${stage}`);
 
     try {
       switch (stage) {
         case 'DocumentVerification':
-          // In a real impl, this would call admissionsApi.verifyDocuments(admissionId)
-          return await Promise.resolve({ success: true, newStatus: 'InterviewPending' });
+          return await admissionsApi.verifyDocumentsAndForward(admissionId);
 
         case 'InterviewCompletion':
           return await Promise.resolve({ success: true, newStatus: 'UnderAcademicEvaluation' });

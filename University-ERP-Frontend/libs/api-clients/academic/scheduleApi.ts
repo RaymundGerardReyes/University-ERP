@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/schedule';
+const BASE_URL = '/academic/schedule';
 
 export interface ScheduleEvent {
     id: string;
@@ -14,7 +14,7 @@ export interface ScheduleEvent {
 export const scheduleApi = {
     getWeeklySchedule: async (facultyId: string): Promise<ScheduleEvent[]> => {
         try {
-            const response = await axios.get<ScheduleEvent[]>(`${BASE_URL}/${facultyId}/weekly`);
+            const response = await apiClient.get<ScheduleEvent[]>(`${BASE_URL}/${facultyId}/weekly`);
             return response.data;
         } catch (error) {
             throw error;

@@ -3,7 +3,7 @@ import { DatabaseCluster } from './DatabaseManagement.types';
 
 export const fetchDatabaseClusters = async (): Promise<DatabaseCluster[]> => {
   try {
-    const res = await apiClient.get<DatabaseCluster[]>('/api/v1/platform/database/clusters');
+    const res = await apiClient.get<DatabaseCluster[]>('/platform/database/clusters');
     return res.data || [];
   } catch {
     return [

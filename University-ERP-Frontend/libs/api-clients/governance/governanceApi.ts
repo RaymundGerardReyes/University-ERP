@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 import { 
   LogVisitorPayload, LogVisitorResponse, 
   SubmitEvidencePayload, SubmitEvidenceResponse,
@@ -7,12 +7,12 @@ import {
   CreateEventPayload, CreateEventResponse
 } from '@university-erp/domain-viewmodels';
 
-const BASE_URL = '/api/v1/governance';
+const BASE_URL = '/governance';
 
 export const governanceApi = {
   logVisitor: async (payload: LogVisitorPayload): Promise<LogVisitorResponse> => {
     try {
-      const response = await axios.post<LogVisitorResponse>(`${BASE_URL}/visitors`, payload);
+      const response = await apiClient.post<LogVisitorResponse>(`${BASE_URL}/visitors`, payload);
       return response.data;
     } catch (error) {
       throw error;
@@ -20,7 +20,7 @@ export const governanceApi = {
   },
   submitEvidence: async (payload: SubmitEvidencePayload): Promise<SubmitEvidenceResponse> => {
     try {
-      const response = await axios.post<SubmitEvidenceResponse>(`${BASE_URL}/accreditation/evidence`, payload);
+      const response = await apiClient.post<SubmitEvidenceResponse>(`${BASE_URL}/accreditation/evidence`, payload);
       return response.data;
     } catch (error) {
       throw error;
@@ -28,7 +28,7 @@ export const governanceApi = {
   },
   createTicket: async (payload: CreateTicketPayload): Promise<CreateTicketResponse> => {
     try {
-      const response = await axios.post<CreateTicketResponse>(`${BASE_URL}/tickets`, payload);
+      const response = await apiClient.post<CreateTicketResponse>(`${BASE_URL}/tickets`, payload);
       return response.data;
     } catch (error) {
       throw error;
@@ -36,7 +36,7 @@ export const governanceApi = {
   },
   submitGrievance: async (payload: SubmitGrievancePayload): Promise<SubmitGrievanceResponse> => {
     try {
-      const response = await axios.post<SubmitGrievanceResponse>(`${BASE_URL}/grievances`, payload);
+      const response = await apiClient.post<SubmitGrievanceResponse>(`${BASE_URL}/grievances`, payload);
       return response.data;
     } catch (error) {
       throw error;
@@ -44,7 +44,7 @@ export const governanceApi = {
   },
   createEvent: async (payload: CreateEventPayload): Promise<CreateEventResponse> => {
     try {
-      const response = await axios.post<CreateEventResponse>(`${BASE_URL}/events`, payload);
+      const response = await apiClient.post<CreateEventResponse>(`${BASE_URL}/events`, payload);
       return response.data;
     } catch (error) {
       throw error;

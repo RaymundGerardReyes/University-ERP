@@ -3,7 +3,7 @@ import { AuditItem } from './Audits.types';
 
 export const fetchAuditList = async (): Promise<AuditItem[]> => {
   try {
-    const res = await apiClient.get<AuditItem[]>('/api/v1/governance/audits');
+    const res = await apiClient.get<AuditItem[]>('/governance/audits');
     return res.data || [];
   } catch {
     return [

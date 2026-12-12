@@ -3,7 +3,7 @@ import { CampusTenant } from './TenantManagement.types';
 
 export const fetchCampusTenants = async (): Promise<CampusTenant[]> => {
   try {
-    const res = await apiClient.get<CampusTenant[]>('/api/v1/platform/tenants');
+    const res = await apiClient.get<CampusTenant[]>('/platform/tenants');
     return res.data || [];
   } catch {
     return [

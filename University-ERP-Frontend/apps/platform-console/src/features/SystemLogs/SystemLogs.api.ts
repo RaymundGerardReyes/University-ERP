@@ -3,7 +3,7 @@ import { LogMessage } from './SystemLogs.types';
 
 export const fetchSystemLogs = async (): Promise<LogMessage[]> => {
   try {
-    const res = await apiClient.get<LogMessage[]>('/api/v1/platform/logs');
+    const res = await apiClient.get<LogMessage[]>('/platform/logs');
     return res.data || [];
   } catch {
     return [

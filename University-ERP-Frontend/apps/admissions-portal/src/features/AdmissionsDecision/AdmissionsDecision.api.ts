@@ -3,12 +3,12 @@ import { AdmissionsDecisionDto, MakeDecisionRequest } from './AdmissionsDecision
 
 export const admissionsDecisionApi = {
     getPendingDecisions: async (): Promise<any[]> => {
-        const response = await apiClient.get('/api/admissions/decisions/pending');
+        const response = await apiClient.get('/admissions/decisions/pending');
         return response.data;
     },
     
     makeDecision: async (request: MakeDecisionRequest): Promise<AdmissionsDecisionDto> => {
-        const response = await apiClient.post('/api/admissions/decisions', request);
+        const response = await apiClient.post('/admissions/decisions', request);
         return response.data;
     }
 };

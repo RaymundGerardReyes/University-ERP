@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/platform/settings/faculty';
+const BASE_URL = '/platform/settings/faculty';
 
 export interface FacultySettings {
     officeLocation: string;
@@ -12,7 +12,7 @@ export interface FacultySettings {
 export const facultySettingsApi = {
     getSettings: async (facultyId: string): Promise<FacultySettings> => {
         try {
-            const response = await axios.get<FacultySettings>(`${BASE_URL}/${facultyId}`);
+            const response = await apiClient.get<FacultySettings>(`${BASE_URL}/${facultyId}`);
             return response.data;
         } catch (error) {
             throw error;
@@ -20,7 +20,7 @@ export const facultySettingsApi = {
     },
     updateSettings: async (facultyId: string, settings: Partial<FacultySettings>): Promise<boolean> => {
         try {
-            await axios.patch(`${BASE_URL}/${facultyId}`, settings);
+            await apiClient.patch(`${BASE_URL}/${facultyId}`, settings);
             return true;
         } catch (error) {
             throw error;

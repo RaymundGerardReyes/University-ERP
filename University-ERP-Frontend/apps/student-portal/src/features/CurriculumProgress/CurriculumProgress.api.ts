@@ -3,7 +3,7 @@ import { CurriculumProgressDto } from './CurriculumProgress.types';
 
 export const curriculumProgressApi = {
     getProgress: async (studentId: string): Promise<CurriculumProgressDto> => {
-        const response = await apiClient.get(`/api/student/${studentId}/curriculum-progress`);
+        const response = await apiClient.get(`/student/${studentId}/curriculum-progress`);
         return response.data;
     }
 };

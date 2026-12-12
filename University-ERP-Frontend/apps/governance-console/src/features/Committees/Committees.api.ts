@@ -3,7 +3,7 @@ import { Committee } from './Committees.types';
 
 export const fetchCommittees = async (): Promise<Committee[]> => {
   try {
-    const res = await apiClient.get<Committee[]>('/api/v1/governance/committees');
+    const res = await apiClient.get<Committee[]>('/governance/committees');
     return res.data || [];
   } catch {
     return [

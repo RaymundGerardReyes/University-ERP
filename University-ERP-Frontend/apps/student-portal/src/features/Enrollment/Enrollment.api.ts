@@ -3,7 +3,7 @@ import { EnrollmentCourseOption } from './Enrollment.types';
 
 export const fetchAvailableOfferings = async (): Promise<EnrollmentCourseOption[]> => {
   try {
-    const res = await apiClient.get<EnrollmentCourseOption[]>('/api/v1/academic/enrollment/offerings');
+    const res = await apiClient.get<EnrollmentCourseOption[]>('/academic/enrollment/offerings');
     return res.data || [];
   } catch {
     return [

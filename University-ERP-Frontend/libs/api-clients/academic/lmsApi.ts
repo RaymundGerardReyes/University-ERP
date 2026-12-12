@@ -114,113 +114,113 @@ export interface CalendarEventDto {
 export const lmsApi = {
     // Course Syllabus & Content
     getCourseContent: async (sectionId: string): Promise<CourseContentDto> => {
-        const response = await apiClient.get(`/api/v1/academic/lms/courses/${sectionId}/content`);
+        const response = await apiClient.get(`/academic/lms/courses/${sectionId}/content`);
         return response.data;
     },
     createSyllabus: async (sectionId: string, payload: any) => {
-        const response = await apiClient.post(`/api/v1/academic/lms/courses/${sectionId}/syllabus`, { sectionId, ...payload });
+        const response = await apiClient.post(`/academic/lms/courses/${sectionId}/syllabus`, { sectionId, ...payload });
         return response.data;
     },
     addModule: async (sectionId: string, payload: any) => {
-        const response = await apiClient.post(`/api/v1/academic/lms/courses/${sectionId}/modules`, { sectionId, ...payload });
+        const response = await apiClient.post(`/academic/lms/courses/${sectionId}/modules`, { sectionId, ...payload });
         return response.data;
     },
     addContentItem: async (sectionId: string, moduleId: string, payload: any) => {
-        const response = await apiClient.post(`/api/v1/academic/lms/courses/${sectionId}/modules/${moduleId}/content`, { sectionId, moduleId, ...payload });
+        const response = await apiClient.post(`/academic/lms/courses/${sectionId}/modules/${moduleId}/content`, { sectionId, moduleId, ...payload });
         return response.data;
     },
 
     // Course Packaging & Offline Distribution
     getPackages: async (): Promise<CoursePackageDto[]> => {
-        const response = await apiClient.get('/api/v1/lms/packages');
+        const response = await apiClient.get('/lms/packages');
         return response.data;
     },
     compilePackage: async (courseCode: string): Promise<{ success: boolean; packageId: string; manifest: string }> => {
-        const response = await apiClient.post('/api/v1/lms/packages/compile', { courseCode });
+        const response = await apiClient.post('/lms/packages/compile', { courseCode });
         return response.data;
     },
     publishPackage: async (packageId: string): Promise<{ success: boolean }> => {
-        const response = await apiClient.post(`/api/v1/lms/packages/${packageId}/publish`);
+        const response = await apiClient.post(`/lms/packages/${packageId}/publish`);
         return response.data;
     },
 
     // Offline Submissions & Sync Ingestion
     getOfflineSubmissions: async (status?: string): Promise<OfflineSubmissionDto[]> => {
-        const response = await apiClient.get('/api/v1/lms/sync/submissions', { params: { status } });
+        const response = await apiClient.get('/lms/sync/submissions', { params: { status } });
         return response.data;
     },
     gradeSubmission: async (submissionId: string, payload: { score: number; feedback: string }): Promise<OfflineSubmissionDto> => {
-        const response = await apiClient.post(`/api/v1/lms/sync/submissions/${submissionId}/grade`, payload);
+        const response = await apiClient.post(`/lms/sync/submissions/${submissionId}/grade`, payload);
         return response.data;
     },
     syncOfflineAssignment: async (payload: any): Promise<{ submissionId: string }> => {
-        const response = await apiClient.post('/api/v1/lms/sync/assignments', payload);
+        const response = await apiClient.post('/lms/sync/assignments', payload);
         return response.data;
     },
     syncOfflineAssessment: async (payload: any): Promise<{ submissionId: string }> => {
-        const response = await apiClient.post('/api/v1/lms/sync/assessments', payload);
+        const response = await apiClient.post('/lms/sync/assessments', payload);
         return response.data;
     },
 
     // Gradebook Orchestration
     getGradebookRecords: async (courseCode?: string): Promise<GradebookRecordDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/gradebook', { params: { courseCode } });
+        const response = await apiClient.get('/academic/lms/gradebook', { params: { courseCode } });
         return response.data;
     },
     syncGradesToRegistrar: async (studentId: string, courseCode?: string): Promise<{ success: boolean }> => {
-        const response = await apiClient.post('/api/v1/academic/lms/gradebook/sync', { studentId, courseCode });
+        const response = await apiClient.post('/academic/lms/gradebook/sync', { studentId, courseCode });
         return response.data;
     },
     batchSyncToRegistrar: async (studentIds: string[]): Promise<{ syncedCount: number }> => {
-        const response = await apiClient.post('/api/v1/academic/lms/gradebook/sync-batch', { studentIds });
+        const response = await apiClient.post('/academic/lms/gradebook/sync-batch', { studentIds });
         return response.data;
     },
 
     // Assignments
     getAssignments: async (courseId?: string): Promise<AssignmentDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/assignments', { params: { courseId } });
+        const response = await apiClient.get('/academic/lms/assignments', { params: { courseId } });
         return response.data;
     },
     createAssignment: async (payload: Partial<AssignmentDto>): Promise<AssignmentDto> => {
-        const response = await apiClient.post('/api/v1/academic/lms/assignments', payload);
+        const response = await apiClient.post('/academic/lms/assignments', payload);
         return response.data;
     },
 
     // Quizzes
     getQuizzes: async (courseId?: string): Promise<QuizDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/quizzes', { params: { courseId } });
+        const response = await apiClient.get('/academic/lms/quizzes', { params: { courseId } });
         return response.data;
     },
     submitQuiz: async (quizId: string, payload: any): Promise<{ score: number; passed: boolean }> => {
-        const response = await apiClient.post(`/api/v1/academic/lms/quizzes/${quizId}/submit`, payload);
+        const response = await apiClient.post(`/academic/lms/quizzes/${quizId}/submit`, payload);
         return response.data;
     },
 
     // Module Timeline
     getTimeline: async (courseCode?: string): Promise<ModuleTimelineItemDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/timeline', { params: { courseCode } });
+        const response = await apiClient.get('/academic/lms/timeline', { params: { courseCode } });
         return response.data;
     },
 
     // Discussions, Calendar, Dashboard, Grades
     getDiscussions: async (courseId?: string): Promise<DiscussionPostDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/discussions', { params: { courseId } });
+        const response = await apiClient.get('/academic/lms/discussions', { params: { courseId } });
         return response.data;
     },
     createDiscussionPost: async (payload: Partial<DiscussionPostDto>): Promise<DiscussionPostDto> => {
-        const response = await apiClient.post('/api/v1/academic/lms/discussions', payload);
+        const response = await apiClient.post('/academic/lms/discussions', payload);
         return response.data;
     },
     getCalendarEvents: async (month?: string): Promise<CalendarEventDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/calendar', { params: { month } });
+        const response = await apiClient.get('/academic/lms/calendar', { params: { month } });
         return response.data;
     },
     getDashboardOverview: async (): Promise<{ totalCourses: number; pendingSubmissions: number; activeQuizzes: number; syncedPackages: number }> => {
-        const response = await apiClient.get('/api/v1/academic/lms/dashboard');
+        const response = await apiClient.get('/academic/lms/dashboard');
         return response.data;
     },
     getGrades: async (studentId?: string): Promise<GradebookRecordDto[]> => {
-        const response = await apiClient.get('/api/v1/academic/lms/grades', { params: { studentId } });
+        const response = await apiClient.get('/academic/lms/grades', { params: { studentId } });
         return response.data;
     }
 };

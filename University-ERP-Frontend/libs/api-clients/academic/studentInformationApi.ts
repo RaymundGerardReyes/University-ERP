@@ -1,12 +1,12 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 import { StudentProfileViewModel, CourseEnrollmentViewModel } from '@university-erp/domain-viewmodels';
 
-const BASE_URL = '/api/v1/students';
+const BASE_URL = '/students';
 
 export const studentInformationApi = {
   getProfile: async (studentId: string): Promise<StudentProfileViewModel> => {
     try {
-      const response = await axios.get<StudentProfileViewModel>(`${BASE_URL}/profile/${studentId}`);
+      const response = await apiClient.get<StudentProfileViewModel>(`${BASE_URL}/profile/${studentId}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -15,7 +15,7 @@ export const studentInformationApi = {
 
   getEnrollmentHistory: async (studentId: string): Promise<CourseEnrollmentViewModel[]> => {
     try {
-      const response = await axios.get<CourseEnrollmentViewModel[]>(`${BASE_URL}/enrollments/${studentId}`);
+      const response = await apiClient.get<CourseEnrollmentViewModel[]>(`${BASE_URL}/enrollments/${studentId}`);
       return response.data;
     } catch (error) {
       throw error;

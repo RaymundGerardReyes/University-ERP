@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/admissions/faculty';
+const BASE_URL = '/admissions/faculty';
 
 export interface PendingApplication {
     id: string;
@@ -15,7 +15,7 @@ export interface PendingApplication {
 export const facultyAdmissionsApi = {
     getPendingApplications: async (department?: string): Promise<PendingApplication[]> => {
         try {
-            const response = await axios.get<PendingApplication[]>(`${BASE_URL}/pending`, { params: { department } });
+            const response = await apiClient.get<PendingApplication[]>(`${BASE_URL}/pending`, { params: { department } });
             return response.data;
         } catch (error) {
             throw error;
@@ -23,7 +23,7 @@ export const facultyAdmissionsApi = {
     },
     approveApplication: async (applicationId: string, action: 'Verify' | 'Approve'): Promise<boolean> => {
         try {
-            await axios.post(`${BASE_URL}/${applicationId}/approve`, { action });
+            await apiClient.post(`${BASE_URL}/${applicationId}/approve`, { action });
             return true;
         } catch (error) {
             throw error;

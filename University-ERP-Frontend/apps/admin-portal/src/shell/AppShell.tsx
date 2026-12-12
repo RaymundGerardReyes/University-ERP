@@ -27,13 +27,13 @@ export const AppShell = () => {
   
     { label: 'User Administration', path: '/users', section: 'Access Control' },
     { label: 'Role Administration', path: '/roles', section: 'Access Control' },
-    { label: 'Identity & Security', path: '/security', section: 'Access Control' },
+    { label: 'Identity & Security', path: '/identity', section: 'Access Control' },
   
     { label: 'Organization Management', path: '/organization', section: 'Master Data' },
     { label: 'Academic Configuration', path: '/academic-config', section: 'Master Data' },
   
     { label: 'Workflow Management', path: '/workflows', section: 'Platform Operations' },
-    { label: 'Integration Management', path: '/integrations', section: 'Platform Operations' },
+    { label: 'Integration Management', path: '/integration', section: 'Platform Operations' },
     { label: 'System Administration', path: '/system', section: 'Platform Operations' },
     { label: 'Audit & Compliance', path: '/audit', section: 'Platform Operations' },
   ];

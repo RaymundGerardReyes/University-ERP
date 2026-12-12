@@ -3,7 +3,7 @@ import { InstitutionalPolicy } from './Policies.types';
 
 export const fetchPolicies = async (): Promise<InstitutionalPolicy[]> => {
   try {
-    const res = await apiClient.get<InstitutionalPolicy[]>('/api/v1/governance/policies');
+    const res = await apiClient.get<InstitutionalPolicy[]>('/governance/policies');
     return res.data || [];
   } catch {
     return [

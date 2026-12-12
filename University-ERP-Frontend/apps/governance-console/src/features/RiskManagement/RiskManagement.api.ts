@@ -3,7 +3,7 @@ import { RiskItem } from './RiskManagement.types';
 
 export const fetchRiskRegister = async (): Promise<RiskItem[]> => {
   try {
-    const res = await apiClient.get<RiskItem[]>('/api/v1/governance/risks');
+    const res = await apiClient.get<RiskItem[]>('/governance/risks');
     return res.data || [];
   } catch {
     return [

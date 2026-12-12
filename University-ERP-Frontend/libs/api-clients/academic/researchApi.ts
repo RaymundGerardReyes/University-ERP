@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/research';
+const BASE_URL = '/academic/research';
 
 export interface ResearchGrant {
     id: string;
@@ -22,7 +22,7 @@ export interface Publication {
 export const researchApi = {
     getPortfolio: async (facultyId: string) => {
         try {
-            const response = await axios.get(`${BASE_URL}/portfolio/${facultyId}`);
+            const response = await apiClient.get(`${BASE_URL}/portfolio/${facultyId}`);
             return response.data;
         } catch (error) {
             throw error;

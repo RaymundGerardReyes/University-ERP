@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/teaching';
+const BASE_URL = '/academic/teaching';
 
 export interface CourseSection {
     id: string;
@@ -16,7 +16,7 @@ export const teachingApi = {
     // Fetch the courses assigned to the currently logged-in faculty member
     getMyCourses: async (facultyId: string): Promise<CourseSection[]> => {
         try {
-            const response = await axios.get<CourseSection[]>(`${BASE_URL}/faculty/${facultyId}/courses`);
+            const response = await apiClient.get<CourseSection[]>(`${BASE_URL}/faculty/${facultyId}/courses`);
             return response.data;
         } catch (error) {
             throw error;
@@ -26,7 +26,7 @@ export const teachingApi = {
     // Submit attendance for a specific class section
     submitAttendance: async (sectionId: string, attendanceData: any): Promise<boolean> => {
         try {
-            await axios.post(`${BASE_URL}/sections/${sectionId}/attendance`, attendanceData);
+            await apiClient.post(`${BASE_URL}/sections/${sectionId}/attendance`, attendanceData);
             return true;
         } catch (error) {
             throw error;

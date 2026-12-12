@@ -3,12 +3,12 @@ import { SectionScheduleDto, CreateSectionScheduleRequest } from './AcademicSche
 
 export const academicSchedulingApi = {
     getSchedules: async (semesterId: string): Promise<SectionScheduleDto[]> => {
-        const response = await apiClient.get(`/api/registrar/scheduling/${semesterId}`);
+        const response = await apiClient.get(`/registrar/scheduling/${semesterId}`);
         return response.data;
     },
     
     createSchedule: async (request: CreateSectionScheduleRequest): Promise<SectionScheduleDto> => {
-        const response = await apiClient.post('/api/registrar/scheduling', request);
+        const response = await apiClient.post('/registrar/scheduling', request);
         return response.data;
     }
 };

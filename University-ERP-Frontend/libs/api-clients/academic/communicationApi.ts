@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/communication';
+const BASE_URL = '/academic/communication';
 
 export interface InboxMessage {
     id: string;
@@ -13,7 +13,7 @@ export interface InboxMessage {
 export const communicationApi = {
     getInbox: async (facultyId: string): Promise<InboxMessage[]> => {
         try {
-            const response = await axios.get<InboxMessage[]>(`${BASE_URL}/${facultyId}/inbox`);
+            const response = await apiClient.get<InboxMessage[]>(`${BASE_URL}/${facultyId}/inbox`);
             return response.data;
         } catch (error) {
             throw error;
@@ -22,7 +22,7 @@ export const communicationApi = {
     
     sendMessage: async (payload: { recipientId: string, subject: string, body: string }): Promise<boolean> => {
         try {
-            const response = await axios.post(`${BASE_URL}/messages`, payload);
+            const response = await apiClient.post(`${BASE_URL}/messages`, payload);
             return response.status === 200;
         } catch (error) {
             console.error('Failed to send message', error);

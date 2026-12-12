@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/assessments';
+const BASE_URL = '/academic/assessments';
 
 export interface StudentGradeRecord {
     studentId: string;
@@ -14,7 +14,7 @@ export interface StudentGradeRecord {
 export const assessmentApi = {
     getGradebook: async (sectionId: string): Promise<StudentGradeRecord[]> => {
         try {
-            const response = await axios.get<StudentGradeRecord[]>(`${BASE_URL}/gradebook/${sectionId}`);
+            const response = await apiClient.get<StudentGradeRecord[]>(`${BASE_URL}/gradebook/${sectionId}`);
             return response.data;
         } catch (error) {
             throw error;
@@ -22,7 +22,7 @@ export const assessmentApi = {
     },
     submitGrades: async (sectionId: string, payload: any): Promise<boolean> => {
         try {
-            await axios.post(`${BASE_URL}/gradebook/${sectionId}/submit`, payload);
+            await apiClient.post(`${BASE_URL}/gradebook/${sectionId}/submit`, payload);
             return true;
         } catch (error) {
             throw error;
@@ -30,7 +30,7 @@ export const assessmentApi = {
     },
     getExamSessions: async (): Promise<any[]> => {
         try {
-            const response = await axios.get('/api/v1/academic/examination/sessions');
+            const response = await apiClient.get('/academic/examination/sessions');
             return response.data;
         } catch (error) {
             console.error('Failed to get exam sessions', error);

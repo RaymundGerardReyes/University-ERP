@@ -3,7 +3,7 @@ import { SecurityEvent } from './SecurityAudits.types';
 
 export const fetchSecurityEvents = async (): Promise<SecurityEvent[]> => {
   try {
-    const res = await apiClient.get<SecurityEvent[]>('/api/v1/platform/security/events');
+    const res = await apiClient.get<SecurityEvent[]>('/platform/security/events');
     return res.data || [];
   } catch {
     return [

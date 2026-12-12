@@ -3,7 +3,7 @@ import { AccreditationStandard } from './Accreditation.types';
 
 export const fetchAccreditationStandards = async (): Promise<AccreditationStandard[]> => {
   try {
-    const res = await apiClient.get<AccreditationStandard[]>('/api/v1/governance/accreditation/standards');
+    const res = await apiClient.get<AccreditationStandard[]>('/governance/accreditation/standards');
     return res.data || [];
   } catch {
     return [

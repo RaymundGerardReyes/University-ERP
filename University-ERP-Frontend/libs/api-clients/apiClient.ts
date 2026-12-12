@@ -8,7 +8,9 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-    const token = localStorage.getItem('global_identity_token');
+    const token = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('global_identity_token')
+        : null;
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }

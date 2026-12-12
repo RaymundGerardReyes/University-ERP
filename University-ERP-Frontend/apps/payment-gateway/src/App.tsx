@@ -12,11 +12,32 @@ interface PaymentSessionData {
   purpose: string;
   status: string;
   expiresAtUtc: string;
+  returnUrl?: string;
+}
+
+const TERMINAL_STATUSES = new Set(['Paid', 'Failed', 'Expired', 'Reversed', 'Cancelled']);
+
+function resolveSafeReturnUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export default function App() {
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('sessionId');
+  const queryReturnUrl = searchParams.get('returnUrl');
 
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<PaymentSessionData | null>(null);
@@ -24,7 +45,26 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'qr' | 'card' | 'ewallet'>('qr');
   const [qrPayload, setQrPayload] = useState<string | null>(null);
 
-  // Core polling effect
+  // Fetch QR once per sessionId (never re-fetch on status poll updates)
+  useEffect(() => {
+    if (!sessionId) return;
+    let active = true;
+
+    apiClient
+      .get<{ qrPayload: string }>(`/finance/payment-sessions/${sessionId}/qr`)
+      .then((qrResponse) => {
+        if (active) setQrPayload(qrResponse.data.qrPayload);
+      })
+      .catch((qrErr) => {
+        console.warn('Could not fetch QR Payload:', qrErr);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  // Poll session status every 3s and automatically stop once a terminal state is reached
   useEffect(() => {
     if (!sessionId) {
       setError('No active payment session token found. Please initiate checkout from your application portal.');
@@ -32,60 +72,57 @@ export default function App() {
       return;
     }
 
-    let isSubscribed = true;
+    let active = true;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const stopPolling = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
 
     const fetchSessionState = async () => {
       try {
         const sessionResponse = await apiClient.get<PaymentSessionData>(`/finance/payment-sessions/${sessionId}`);
-        if (isSubscribed) {
-          setSession(sessionResponse.data);
-          
-          if (sessionResponse.data.status === 'Paid') {
-              setLoading(false);
-              return; // Stop polling once paid
-          }
+        if (!active) return;
+
+        setSession(sessionResponse.data);
+        setLoading(false);
+
+        if (TERMINAL_STATUSES.has(sessionResponse.data.status)) {
+          stopPolling();
         }
       } catch (err: any) {
-        if (isSubscribed) {
-           console.error('Session validation error:', err);
-           setError(err.response?.data?.message || err.message || 'Payment session expired or invalid.');
-           setLoading(false);
-        }
+        if (!active) return;
+        console.error('Session validation error:', err);
+        setError(err.response?.data?.message || err.message || 'Payment session expired or invalid.');
+        setLoading(false);
+        stopPolling();
       }
     };
 
-    const fetchQR = async () => {
-      try {
-        const qrResponse = await apiClient.get<{qrPayload: string}>(`/finance/payment-sessions/${sessionId}/qr`);
-        if (isSubscribed) {
-           setQrPayload(qrResponse.data.qrPayload);
-        }
-      } catch (qrErr) {
-        console.warn("Could not fetch QR Payload:", qrErr);
-      }
-    };
-
-    // Initial fetch
-    fetchSessionState().then(() => {
-        if (isSubscribed) {
-            setLoading(false);
-            fetchQR();
-        }
-    });
-
-    // Poll every 3 seconds for session status updates from the webhook
-    const intervalId = setInterval(() => {
-       if (session?.status !== 'Paid') {
-           fetchSessionState();
-       }
-    }, 3000);
+    fetchSessionState();
+    intervalId = setInterval(fetchSessionState, 3000);
 
     return () => {
-      isSubscribed = false;
-      clearInterval(intervalId);
+      active = false;
+      stopPolling();
     };
-  }, [sessionId, session?.status]);
+  }, [sessionId]);
 
+  const handleReturnToPortal = () => {
+    const safeReturnUrl = resolveSafeReturnUrl(session?.returnUrl || queryReturnUrl);
+    if (safeReturnUrl) {
+      window.location.assign(safeReturnUrl);
+      return;
+    }
+    if (window.opener && !window.opener.closed) {
+      window.close();
+      return;
+    }
+    window.history.back();
+  };
 
   if (loading) {
     return (
@@ -99,7 +136,7 @@ export default function App() {
     );
   }
 
-  if (error || session?.status === 'Failed' || session?.status === 'Expired' || session?.status === 'Reversed') {
+  if (error || session?.status === 'Failed' || session?.status === 'Expired' || session?.status === 'Reversed' || session?.status === 'Cancelled') {
     return (
       <div style={containerStyle}>
         <Card style={{ width: '100%', maxWidth: '500px', padding: 'var(--space-8)', textAlign: 'center' }}>
@@ -108,9 +145,9 @@ export default function App() {
           </div>
           <h2 style={{ color: 'var(--danger-text)', fontSize: '1.3rem', fontWeight: 700, marginBottom: 'var(--space-2)' }}>Session Issue</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: 'var(--space-6)' }}>
-             {error || `This payment session is currently marked as ${session?.status}. It can no longer accept payments.`}
+            {error || `This payment session is currently marked as ${session?.status}. It can no longer accept payments.`}
           </p>
-          <Button variant="outline" style={{ width: '100%' }} onClick={() => window.history.back()}>
+          <Button variant="outline" style={{ width: '100%' }} onClick={handleReturnToPortal}>
             Return to Application Portal
           </Button>
         </Card>
@@ -145,7 +182,7 @@ export default function App() {
             </div>
           </div>
 
-          <Button variant="primary" style={{ width: '100%' }} onClick={() => window.close()}>
+          <Button variant="primary" style={{ width: '100%' }} onClick={handleReturnToPortal}>
             Done & Return to Portal
           </Button>
         </Card>
@@ -156,7 +193,6 @@ export default function App() {
   return (
     <div style={containerStyle}>
       <div style={{ width: '100%', maxWidth: '500px' }}>
-        {/* Header Section */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 'var(--space-6)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
             <div style={{
@@ -181,9 +217,7 @@ export default function App() {
           </Badge>
         </div>
 
-        {/* Main Payment Card */}
         <Card style={{ width: '100%', padding: 'var(--space-8)' }}>
-          {/* Amount Display */}
           <div style={{
             background: 'var(--bg-elevated)',
             padding: 'var(--space-6)',
@@ -203,81 +237,55 @@ export default function App() {
             </p>
           </div>
 
-          {/* Payment Method Tabs */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-3)', marginBottom: 'var(--space-6)' }}>
-            <Button
-              variant={activeTab === 'qr' ? 'primary' : 'outline'}
-              onClick={() => setActiveTab('qr')}
-              style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}
-            >
+            <Button variant={activeTab === 'qr' ? 'primary' : 'outline'} onClick={() => setActiveTab('qr')} style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}>
               📷 QR Ph
             </Button>
-            <Button
-              variant={activeTab === 'card' ? 'primary' : 'outline'}
-              onClick={() => setActiveTab('card')}
-              style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}
-            >
+            <Button variant={activeTab === 'card' ? 'primary' : 'outline'} onClick={() => setActiveTab('card')} style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}>
               💳 Card
             </Button>
-            <Button
-              variant={activeTab === 'ewallet' ? 'primary' : 'outline'}
-              onClick={() => setActiveTab('ewallet')}
-              style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}
-            >
+            <Button variant={activeTab === 'ewallet' ? 'primary' : 'outline'} onClick={() => setActiveTab('ewallet')} style={{ padding: 'var(--space-3)', fontSize: '0.85rem' }}>
               📱 e-Wallet
             </Button>
           </div>
 
-          {/* Payment Interfaces */}
           {activeTab === 'qr' && (
-             <div style={{ textAlign: 'center', marginBottom: 'var(--space-6)', padding: 'var(--space-4)', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-               <h3 style={{ fontSize: '1rem', color: 'var(--text-bright)', marginBottom: 'var(--space-4)' }}>Scan via QR Ph / InstaPay</h3>
-               
-               <div style={{ width: '200px', height: '200px', margin: '0 auto var(--space-4)', background: '#fff', padding: '10px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                 {qrPayload ? (
-                   <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-                     <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrPayload)}`} alt="Dynamic QR Ph Code" style={{ width: '100%', height: '100%' }} />
-                     <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: '#fff', padding: '4px', borderRadius: '50%' }}>
-                        <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#1d4ed8' }}>PH</span>
-                     </div>
-                   </div>
-                 ) : (
-                   <span style={{ color: '#000', fontSize: '0.8rem' }}>Loading QR Payload...</span>
-                 )}
-               </div>
-               
-               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Scan using any participating bank or e-wallet app.</p>
-               
-               <div style={{ marginTop: 'var(--space-4)' }}>
-                 <Button variant="outline" disabled style={{ width: '100%', borderStyle: 'dashed' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                      <div style={{ width: '12px', height: '12px', border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                      Awaiting Bank Confirmation...
+            <div style={{ textAlign: 'center', marginBottom: 'var(--space-6)', padding: 'var(--space-4)', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-bright)', marginBottom: 'var(--space-4)' }}>Scan via QR Ph / InstaPay</h3>
+              <div style={{ width: '200px', height: '200px', margin: '0 auto var(--space-4)', background: '#fff', padding: '10px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {qrPayload ? (
+                  <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrPayload)}`} alt="Dynamic QR Ph Code" style={{ width: '100%', height: '100%' }} />
+                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: '#fff', padding: '4px', borderRadius: '50%' }}>
+                      <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#1d4ed8' }}>PH</span>
                     </div>
-                 </Button>
-               </div>
-             </div>
+                  </div>
+                ) : (
+                  <span style={{ color: '#000', fontSize: '0.8rem' }}>Loading QR Payload...</span>
+                )}
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Scan using any participating bank or e-wallet app.</p>
+              <div style={{ marginTop: 'var(--space-4)' }}>
+                <Button variant="outline" disabled style={{ width: '100%', borderStyle: 'dashed' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                    <div style={{ width: '12px', height: '12px', border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                    Awaiting Bank Confirmation...
+                  </div>
+                </Button>
+              </div>
+            </div>
           )}
 
           {activeTab === 'card' && (
             <div>
               <div style={{ marginBottom: 'var(--space-6)', padding: 'var(--space-6)', background: 'var(--bg-elevated)', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 'var(--space-4)' }}>
-                   PCI-DSS Validated Hosted Payment Component (Simulated iframe)
-                 </p>
-                 <div style={{ height: '120px', background: 'rgba(255,255,255,0.02)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    [ External Provider Iframe Loading... ]
-                 </div>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 'var(--space-4)' }}>
+                  PCI-DSS Validated Hosted Payment Component (Simulated iframe)
+                </p>
+                <div style={{ height: '120px', background: 'rgba(255,255,255,0.02)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  [ External Provider Iframe Loading... ]
+                </div>
               </div>
-
-               <div style={{ marginTop: 'var(--space-4)' }}>
-                 <Button variant="outline" disabled style={{ width: '100%', borderStyle: 'dashed' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                      <div style={{ width: '12px', height: '12px', border: '2px solid var(--text-muted)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                      Awaiting Completion inside iFrame...
-                    </div>
-                 </Button>
-               </div>
             </div>
           )}
 
@@ -286,7 +294,6 @@ export default function App() {
               <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>e-Wallet integration (GCash/Maya) will be securely redirected to their hosted pages.</p>
             </div>
           )}
-
         </Card>
       </div>
     </div>
@@ -303,5 +310,3 @@ const containerStyle: React.CSSProperties = {
   padding: 'var(--space-6)',
   fontFamily: 'var(--font-sans)'
 };
-
-

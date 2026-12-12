@@ -3,7 +3,7 @@ import { StudentDashboardSummary } from './Dashboard.types';
 
 export const fetchStudentDashboard = async (): Promise<StudentDashboardSummary> => {
   try {
-    const res = await apiClient.get<StudentDashboardSummary>('/api/v1/academic/student/dashboard');
+    const res = await apiClient.get<StudentDashboardSummary>('/academic/student/dashboard');
     return res.data;
   } catch {
     return {

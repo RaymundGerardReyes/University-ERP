@@ -3,12 +3,12 @@ import { RequirementDto, VerifyRequirementRequest } from './RequirementManagemen
 
 export const requirementManagementApi = {
     getApplicantRequirements: async (applicantId: string): Promise<RequirementDto[]> => {
-        const response = await apiClient.get(`/api/admissions/requirements/${applicantId}`);
+        const response = await apiClient.get(`/admissions/requirements/${applicantId}`);
         return response.data;
     },
     
     verifyRequirement: async (request: VerifyRequirementRequest): Promise<RequirementDto> => {
-        const response = await apiClient.post(`/api/admissions/requirements/${request.requirementId}/verify`, request);
+        const response = await apiClient.post(`/admissions/requirements/${request.requirementId}/verify`, request);
         return response.data;
     }
 };

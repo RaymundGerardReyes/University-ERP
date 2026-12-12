@@ -1,6 +1,6 @@
-import axios from 'axios';
+import { apiClient } from '../apiClient';
 
-const BASE_URL = '/api/v1/academic/analytics';
+const BASE_URL = '/academic/analytics';
 
 export interface ClassPerformance {
     courseCode: string;
@@ -12,7 +12,7 @@ export interface ClassPerformance {
 export const analyticsApi = {
     getClassPerformance: async (facultyId: string): Promise<ClassPerformance[]> => {
         try {
-            const response = await axios.get<ClassPerformance[]>(`${BASE_URL}/${facultyId}/performance`);
+            const response = await apiClient.get<ClassPerformance[]>(`${BASE_URL}/${facultyId}/performance`);
             return response.data;
         } catch (error) {
             throw error;
@@ -21,7 +21,7 @@ export const analyticsApi = {
 
     getAdmissionsReport: async (): Promise<any> => {
         try {
-            const response = await axios.get('/api/v1/analytics/admissions-report');
+            const response = await apiClient.get('/analytics/admissions-report');
             return response.data;
         } catch (error) {
             console.error('Failed to get admissions report', error);

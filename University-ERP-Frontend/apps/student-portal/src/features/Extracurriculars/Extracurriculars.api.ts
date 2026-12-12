@@ -4,7 +4,7 @@ import { StudentClubDto } from './Extracurriculars.types';
 export const extracurricularsApi = {
   getMyClubs: async (studentId: string): Promise<StudentClubDto[]> => {
     try {
-      const response = await apiClient.get<StudentClubDto[]>(`/api/v1/campus-life/clubs/${studentId}`);
+      const response = await apiClient.get<StudentClubDto[]>(`/campus-life/clubs/${studentId}`);
       return response.data;
     } catch {
       return [
