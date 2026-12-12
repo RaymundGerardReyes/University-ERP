@@ -59,4 +59,24 @@ public sealed class ExaminationRepository(ExaminationDbContext dbContext) : IExa
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task AddQuestionItemAsync(QuestionItem question, CancellationToken cancellationToken = default)
+    {
+        await dbContext.QuestionItems.AddAsync(question, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddExamResultAsync(ExamResult result, CancellationToken cancellationToken = default)
+    {
+        await dbContext.ExamResults.AddAsync(result, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ExamResult>> GetExamResultsByStudentAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.ExamResults
+            .AsNoTracking()
+            .Where(r => r.StudentId == studentId)
+            .ToListAsync(cancellationToken);
+    }
 }

@@ -15,6 +15,7 @@ public sealed class LmsDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDefaultSchema("lms");
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<CourseSyllabus>(entity =>

@@ -33,7 +33,7 @@ public sealed class LmsEndpoint : ControllerBase
     {
         if (sectionId != command.SectionId) return BadRequest();
         var result = await _sender.Send(command, cancellationToken);
-        return result.IsSuccess ? Ok(result) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 
     [HttpPost("courses/{sectionId}/modules")]
@@ -41,7 +41,7 @@ public sealed class LmsEndpoint : ControllerBase
     {
         if (sectionId != command.SectionId) return BadRequest();
         var result = await _sender.Send(command, cancellationToken);
-        return result.IsSuccess ? Ok(result) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 
     [HttpPost("courses/{sectionId}/modules/{moduleId}/content")]
@@ -49,6 +49,6 @@ public sealed class LmsEndpoint : ControllerBase
     {
         if (sectionId != command.SectionId || moduleId != command.ModuleId) return BadRequest();
         var result = await _sender.Send(command, cancellationToken);
-        return result.IsSuccess ? Ok(result) : BadRequest(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 }

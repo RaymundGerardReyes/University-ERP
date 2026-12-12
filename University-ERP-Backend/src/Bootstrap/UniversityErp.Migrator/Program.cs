@@ -231,8 +231,12 @@ static async Task CreateLearningManagementSchemaAsync(IServiceProvider services,
             "Id" UUID NOT NULL PRIMARY KEY,
             "Title" VARCHAR(200) NOT NULL,
             "DueDateUtc" TIMESTAMPTZ NOT NULL,
-            "MaxScore" INT NOT NULL
+            "MaxScore" INT NOT NULL,
+            "CourseCode" VARCHAR(50) NOT NULL DEFAULT '',
+            "LastModifiedUtc" TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE lms."Assessments" ADD COLUMN IF NOT EXISTS "CourseCode" VARCHAR(50) NOT NULL DEFAULT '';
+        ALTER TABLE lms."Assessments" ADD COLUMN IF NOT EXISTS "LastModifiedUtc" TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
         CREATE TABLE IF NOT EXISTS lms."ClassPerformance" (
             "Id" UUID NOT NULL PRIMARY KEY,
@@ -385,10 +389,29 @@ static async Task CreateExaminationSchemaAsync(IServiceProvider services, ILogge
         -- Add Incidents if missing for legacy databases
         ALTER TABLE examination."ExamSessions" ADD COLUMN IF NOT EXISTS "Incidents" JSONB NOT NULL DEFAULT '[]'::jsonb;
 
+        CREATE TABLE IF NOT EXISTS examination."ExamResults" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "AssessmentId" UUID NOT NULL,
+            "StudentId" UUID NOT NULL,
+            "Score" DECIMAL(5,2) NOT NULL,
+            "Grade" VARCHAR(20) NOT NULL,
+            "IsPublished" BOOLEAN NOT NULL DEFAULT FALSE,
+            "GradedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS examination."QuestionItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "SubjectPool" VARCHAR(100) NOT NULL,
+            "QuestionText" TEXT NOT NULL,
+            "BloomsTaxonomyTag" VARCHAR(100) NOT NULL,
+            "DifficultyIndex" DECIMAL(5,2) NOT NULL,
+            "Version" INT NOT NULL DEFAULT 1
+        );
+
         INSERT INTO examination."ExamSessions" ("Id", "AssessmentId", "RoomNumber", "InvigilatorId", "StartTimeUtc", "Incidents")
         VALUES 
-            (gen_random_uuid(), gen_random_uuid(), 'Room 101', '00000000-0000-0000-0000-000000000002', NOW() + INTERVAL '1 day', '[]'::jsonb),
-            (gen_random_uuid(), gen_random_uuid(), 'Room 102', '00000000-0000-0000-0000-000000000002', NOW() + INTERVAL '2 days', '[]'::jsonb)
+            ('22222222-2222-2222-2222-222222222201', '22222222-2222-2222-2222-222222222211', 'Room 101', '00000000-0000-0000-0000-000000000002', NOW() + INTERVAL '1 day', '[]'::jsonb),
+            ('22222222-2222-2222-2222-222222222202', '22222222-2222-2222-2222-222222222212', 'Room 102', '00000000-0000-0000-0000-000000000002', NOW() + INTERVAL '2 days', '[]'::jsonb)
         ON CONFLICT ("Id") DO NOTHING;
         """;
     await using var cmd = new NpgsqlCommand(sql, conn);
