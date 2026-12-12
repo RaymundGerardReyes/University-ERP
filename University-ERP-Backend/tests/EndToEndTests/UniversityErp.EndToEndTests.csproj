@@ -33,6 +33,13 @@
     <ProjectReference Include="..\..\src\Modules\Governance\GrievanceManagement\GrievanceManagement.Domain\GrievanceManagement.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Administration\Facilities\Facilities.Application\Facilities.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Administration\Facilities\Facilities.Domain\Facilities.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academic\Registrar\Registrar.Application\Registrar.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academic\Registrar\Registrar.Domain\Registrar.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\Notification\Notification.Application\Notification.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\Notification\Notification.Domain\Notification.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Contracts\IdentityAccess.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Application\IdentityAccess.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Domain\IdentityAccess.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Infrastructure\IdentityAccess.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
-

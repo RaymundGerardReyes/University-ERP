@@ -19,6 +19,7 @@ public class BankingIntegrationServicePathTests
     private readonly PaymentGatewayOptions _options = new()
     {
         SecretKey = "sk_test_mock_key",
+        InternalBffKey = "bff_test_mock_key",
         SourceAccountId = "4859220013371001",
         SuccessUrl = "https://erp.university.edu/finance/success",
         CancelUrl = "https://erp.university.edu/finance/cancel"

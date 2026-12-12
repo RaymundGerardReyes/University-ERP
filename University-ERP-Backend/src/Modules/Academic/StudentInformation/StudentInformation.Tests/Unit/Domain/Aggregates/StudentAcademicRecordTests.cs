@@ -1,3 +1,4 @@
+using System.Linq;
 namespace StudentInformation.Tests.Unit.Domain.Aggregates;
 
 using StudentInformation.Domain.Aggregates;

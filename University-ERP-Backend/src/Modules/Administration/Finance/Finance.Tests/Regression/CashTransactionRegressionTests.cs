@@ -1,21 +1,29 @@
-// Test Type: Regression Testing
-//
-// Source References:
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Domain/Aggregates/CashTransaction.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/ModuleRegistration.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Abstractions/ICashTransactionRepository.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/CashTransactions/CompleteCashTransactionCommand.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/CashTransactions/GenerateCashTokenCommand.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/CashTransactions/GetPendingCashTransactionQuery.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/20260811094007_AddPaymentSessions.Designer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/20260813141220_AddBankReferenceToPaymentSession.Designer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/FinanceDbContextModelSnapshot.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Persistence/FinanceDbContext.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Repositories/CashTransactionRepository.cs
-
 namespace Finance.Tests.Regression;
 
+using Finance.Domain.Aggregates;
+using FluentAssertions;
+using Xunit;
+
+[Trait("Category", "Regression")]
 public class CashTransactionRegressionTests
 {
-    // Regression scenarios should be added here when previously identified defects or behavior changes require permanent coverage.
+    [Fact]
+    public void Create_RejectsBlankReference_AndNonPositiveAmount()
+    {
+        CashTransaction.Create("", 100m).Error.Code.Should().Be("CashTransaction.InvalidReference");
+        CashTransaction.Create("REF-1", 0m).Error.Code.Should().Be("CashTransaction.InvalidAmount");
+    }
+
+    [Fact]
+    public void CompletedOrCancelledTransaction_CannotBeReprocessed()
+    {
+        var completed = CashTransaction.Create("REF-1", 250m).Value;
+        completed.Complete().IsSuccess.Should().BeTrue();
+        completed.Complete().Error.Code.Should().Be("CashTransaction.AlreadyProcessed");
+        completed.Cancel().Error.Code.Should().Be("CashTransaction.AlreadyProcessed");
+
+        var cancelled = CashTransaction.Create("REF-2", 250m).Value;
+        cancelled.Cancel().IsSuccess.Should().BeTrue();
+        cancelled.Complete().Error.Code.Should().Be("CashTransaction.AlreadyProcessed");
+    }
 }

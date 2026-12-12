@@ -1,14 +1,35 @@
-// Test Type: Regression Testing
-//
-// Source References:
-// University-ERP-Backend/src/Modules/Academic/Registrar/Registrar.Domain/Aggregates/GraduationClearance.cs
-// University-ERP-Backend/src/Modules/Academic/Registrar/Registrar.Application/ModuleRegistration.cs
-// University-ERP-Backend/src/Modules/Academic/Registrar/Registrar.Application/Features/EvaluateGraduationClearance/EvaluateGraduationClearanceCommand.cs
-// University-ERP-Backend/src/Modules/Academic/Registrar/Registrar.Infrastructure/Persistence/RegistrarDbContext.cs
-
 namespace Registrar.Tests.Regression;
 
+using System;
+using FluentAssertions;
+using Registrar.Domain.Aggregates;
+using Xunit;
+
+[Trait("Category", "Regression")]
 public class GraduationClearanceRegressionTests
 {
-    // Regression scenarios should be added here when previously identified defects or behavior changes require permanent coverage.
+    [Theory]
+    [InlineData(1.20, "Summa Cum Laude")]
+    [InlineData(1.45, "Magna Cum Laude")]
+    [InlineData(1.75, "Cum Laude")]
+    [InlineData(1.76, "None")]
+    public void ComputeLatinHonors_RespectsExactGpaCutoffs(decimal gpa, string expectedHonor)
+    {
+        var clearance = GraduationClearance.Initiate(Guid.NewGuid(), "BSCS").Value;
+        clearance.EvaluateClearance(true, true).IsSuccess.Should().BeTrue();
+
+        clearance.ComputeLatinHonors(gpa).IsSuccess.Should().BeTrue();
+        clearance.LatinHonors.Should().Be(expectedHonor);
+    }
+
+    [Fact]
+    public void UnclearedOrDeficientCandidate_CannotReceiveLatinHonors()
+    {
+        var clearance = GraduationClearance.Initiate(Guid.NewGuid(), "BSCS").Value;
+        clearance.ComputeLatinHonors(1.10m).Error.Code.Should().Be("Registrar.NotCleared");
+
+        clearance.EvaluateClearance(true, false).Error.Code.Should().Be("Registrar.ClearanceFailed");
+        clearance.ClearanceStatus.Should().Be("Deficient");
+        clearance.ComputeLatinHonors(1.10m).Error.Code.Should().Be("Registrar.NotCleared");
+    }
 }

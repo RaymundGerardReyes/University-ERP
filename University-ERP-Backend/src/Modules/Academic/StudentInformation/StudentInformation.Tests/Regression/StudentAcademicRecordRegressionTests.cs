@@ -1,14 +1,33 @@
-// Test Type: Regression Testing
-//
-// Source References:
-// University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Domain/Aggregates/StudentAcademicRecord.cs
-// University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Application/ModuleRegistration.cs
-// University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Application/Abstractions/IStudentAcademicRecordRepository.cs
-// University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Application/Consumers/UserRegisteredIntegrationEventConsumer.cs
-
 namespace StudentInformation.Tests.Regression;
 
+using System;
+using FluentAssertions;
+using StudentInformation.Domain.Aggregates;
+using Xunit;
+
+[Trait("Category", "Regression")]
 public class StudentAcademicRecordRegressionTests
 {
-    // Regression scenarios should be added here when previously identified defects or behavior changes require permanent coverage.
+    [Theory]
+    [InlineData(2.00, "GOOD")]
+    [InlineData(1.99, "PROBATION")]
+    [InlineData(1.00, "PROBATION")]
+    [InlineData(0.99, "DISMISSED")]
+    public void RecordGradeAndComputeGpa_EnforcesExactStandingThresholds(decimal grade, string expectedStanding)
+    {
+        var record = new StudentAcademicRecord(Guid.NewGuid(), "STU-REG-1");
+        record.AddCourseRecord("SEC-1", "CS-101", 3);
+
+        record.RecordGradeAndComputeGpa("SEC-1", grade).IsSuccess.Should().BeTrue();
+        record.AcademicStanding.Should().Be(expectedStanding);
+    }
+
+    [Fact]
+    public void GraduationApproval_RequiresPendingReview_SufficientCredits_AndGoodStanding()
+    {
+        var record = new StudentAcademicRecord(Guid.NewGuid(), "STU-REG-2");
+        record.ApproveGraduation().Error.Code.Should().Be("Graduation.InvalidState");
+        record.RequestGraduationClearance(120).Error.Code.Should().Be("Graduation.InsufficientCredits");
+        record.RecordGradeAndComputeGpa("SEC-UNKNOWN", 3.0m).Error.Code.Should().Be("AcademicRecord.CourseNotFound");
+    }
 }

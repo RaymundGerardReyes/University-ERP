@@ -201,7 +201,7 @@ namespace StudentInformation.Tests.Integration.Endpoints
 
             result.Should().NotBeEmpty();
             result.First().StudentId.Should().Be("STU-ADV-01");
-            result.First().StudentName.Should().Be("Alice");
+            result.First().Name.Should().Be("Alice");
         }
 
         // ---------------------------------------------------------

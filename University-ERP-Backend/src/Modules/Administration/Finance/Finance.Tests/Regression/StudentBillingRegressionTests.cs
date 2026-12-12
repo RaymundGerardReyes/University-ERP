@@ -1,25 +1,55 @@
-// Test Type: Regression Testing
-//
-// Source References:
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Domain/Aggregates/StudentBilling.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/ModuleRegistration.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Abstractions/IStudentBillingRepository.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Consumers/CourseDroppedIntegrationEventConsumer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Consumers/StudentEnrolledIntegrationEventConsumer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/IssueInvoice/IssueInvoiceCommand.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/StudentBilling/AdjustTuition/AdjustTuitionCommand.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/StudentBilling/AssessTuition/AssessTuitionCommand.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Application/Features/StudentBilling/GetStudentBillings/GetAllStudentBillingsQuery.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/20260811094007_AddPaymentSessions.Designer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/20260813141220_AddBankReferenceToPaymentSession.Designer.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Migrations/FinanceDbContextModelSnapshot.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Persistence/FinanceDbContext.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Infrastructure/Repositories/StudentBillingRepository.cs
-// University-ERP-Backend/src/Modules/Administration/Finance/Finance.Presentation/Endpoints/StudentBillingEndpoint.cs
-
 namespace Finance.Tests.Regression;
 
+using System;
+using Finance.Domain.Aggregates;
+using FluentAssertions;
+using Xunit;
+
+[Trait("Category", "Regression")]
 public class StudentBillingRegressionTests
 {
-    // Regression scenarios should be added here when previously identified defects or behavior changes require permanent coverage.
+    [Fact]
+    public void IssueInvoice_RejectsNonPositiveAmount_AndBlankDescription()
+    {
+        StudentBilling.IssueInvoice(Guid.NewGuid(), 0m, "Tuition").Error.Code.Should().Be("Finance.InvalidAmount");
+        StudentBilling.IssueInvoice(Guid.NewGuid(), -50m, "Tuition").Error.Code.Should().Be("Finance.InvalidAmount");
+        StudentBilling.IssueInvoice(Guid.NewGuid(), 100m, "   ").Error.Code.Should().Be("Finance.InvalidDescription");
+    }
+
+    [Fact]
+    public void ClearedLedger_RejectsFurtherTuitionAssessment_AndScholarship()
+    {
+        var billing = StudentBilling.IssueInvoice(Guid.NewGuid(), 1000m, "Term 1").Value;
+        billing.ProcessPayment(1000m).IsSuccess.Should().BeTrue();
+        billing.ClearBalance().IsSuccess.Should().BeTrue();
+
+        billing.AssessTuition(200m).Error.Code.Should().Be("Finance.AlreadyCleared");
+        billing.ApplyScholarship(100m, "Merit").Error.Code.Should().Be("Finance.AlreadyCleared");
+    }
+
+    [Fact]
+    public void ClearBalance_AndClearForEnrollment_FailWhenOutstandingDebtExists_AndScholarshipCannotExceedRemainingBalance()
+    {
+        var billing = StudentBilling.IssueInvoice(Guid.NewGuid(), 1000m, "Term 1").Value;
+        billing.ProcessPayment(400m).IsSuccess.Should().BeTrue();
+
+        billing.ClearBalance().Error.Code.Should().Be("Finance.BalanceRemaining");
+        billing.ClearForEnrollment().Error.Code.Should().Be("Finance.BalanceRemaining");
+        billing.Status.Should().NotBe("Cleared");
+        billing.ApplyScholarship(601m, "Grant").Error.Code.Should().Be("Finance.InvalidDeduction");
+
+        billing.ProcessPayment(600m).IsSuccess.Should().BeTrue();
+        billing.ClearForEnrollment().IsSuccess.Should().BeTrue();
+        billing.Status.Should().Be("Cleared");
+    }
+
+    [Fact]
+    public void AdjustTuition_ClampsNegativeTotalToZero_AndMarksPaid()
+    {
+        var billing = StudentBilling.IssueInvoice(Guid.NewGuid(), 300m, "Lab").Value;
+        billing.AdjustTuition(-400m, "Course drop refund").IsSuccess.Should().BeTrue();
+
+        billing.TotalAmount.Should().Be(0m);
+        billing.Status.Should().Be("PAID");
+    }
 }
