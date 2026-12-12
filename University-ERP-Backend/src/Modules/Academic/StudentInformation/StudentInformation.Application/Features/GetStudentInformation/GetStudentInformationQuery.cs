@@ -1,4 +1,11 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MediatR;
+using StudentInformation.Application.Abstractions;
+using StudentInformation.Domain.ValueObjects;
 
 namespace StudentInformation.Application.Features.GetStudentInformation;
 
@@ -28,36 +35,112 @@ public sealed record GetStudentEnrollmentsQuery(string StudentId) : IRequest<IRe
 
 public sealed class GetStudentProfileQueryHandler : IRequestHandler<GetStudentProfileQuery, StudentProfileDto>
 {
-    public Task<StudentProfileDto> Handle(GetStudentProfileQuery request, CancellationToken cancellationToken)
-    {
-        var mockProfile = new StudentProfileDto(
-            request.StudentId,
-            "Alex",
-            "Morgan",
-            "alex.morgan@university.edu",
-            "B.S. Computer Science & Engineering",
-            6,
-            3.85,
-            96,
-            2023,
-            "+1 (555) 234-5678"
-        );
+    private readonly IStudentAcademicRecordRepository? _academicRecordRepository;
+    private readonly IStudentRepository? _studentRepository;
 
-        return Task.FromResult(mockProfile);
+    public GetStudentProfileQueryHandler(
+        IStudentAcademicRecordRepository? academicRecordRepository = null,
+        IStudentRepository? studentRepository = null)
+    {
+        _academicRecordRepository = academicRecordRepository;
+        _studentRepository = studentRepository;
+    }
+
+    public async Task<StudentProfileDto> Handle(GetStudentProfileQuery request, CancellationToken cancellationToken)
+    {
+        if (_academicRecordRepository is null && _studentRepository is null)
+        {
+            return new StudentProfileDto(
+                request.StudentId,
+                "Student",
+                request.StudentId,
+                $"student.{request.StudentId.ToLowerInvariant()}@university.edu",
+                "Unassigned Program",
+                1,
+                0.0,
+                0,
+                DateTime.UtcNow.Year,
+                string.Empty);
+        }
+
+        var record = _academicRecordRepository is not null
+            ? await _academicRecordRepository.GetByStudentIdAsync(request.StudentId, cancellationToken)
+            : null;
+
+        Domain.Aggregates.Student? student = null;
+        if (_studentRepository is not null && Guid.TryParse(request.StudentId, out var studentGuid))
+        {
+            student = await _studentRepository.GetByIdAsync(StudentId.From(studentGuid), cancellationToken);
+            if (record is null && student is not null && _academicRecordRepository is not null)
+            {
+                record = await _academicRecordRepository.GetByStudentIdAsync(student.EnrollmentNumber, cancellationToken);
+            }
+        }
+
+        var resolvedId = student?.EnrollmentNumber ?? record?.StudentId ?? request.StudentId;
+        var earnedUnits = record?.TotalEarnedUnits ?? 0;
+        var currentSemester = Math.Max(1, (earnedUnits / 18) + 1);
+        var enrollmentYear = student?.EnrolledOnUtc.Year ?? DateTime.UtcNow.Year;
+        var emailHandle = resolvedId.ToLowerInvariant().Replace(" ", ".");
+
+        return new StudentProfileDto(
+            Id: resolvedId,
+            FirstName: "Enrolled",
+            LastName: resolvedId,
+            Email: $"student.{emailHandle}@university.edu",
+            ProgramName: record?.AcademicStanding ?? "GOOD",
+            CurrentSemester: currentSemester,
+            Cgpa: (double)(record?.CumulativeGpa ?? 0m),
+            TotalCreditsEarned: earnedUnits,
+            EnrollmentYear: enrollmentYear,
+            PhoneNumber: student?.PhoneNumber ?? string.Empty
+        );
     }
 }
 
 public sealed class GetStudentEnrollmentsQueryHandler : IRequestHandler<GetStudentEnrollmentsQuery, IReadOnlyList<EnrollmentDto>>
 {
-    public Task<IReadOnlyList<EnrollmentDto>> Handle(GetStudentEnrollmentsQuery request, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<EnrollmentDto> mockEnrollments = new List<EnrollmentDto>
-        {
-            new("CS-301", "Distributed Systems & Architecture", 4, "Active", "A"),
-            new("CS-305", "Database Management & DBMA", 3, "Active", "A-"),
-            new("MATH-202", "Linear Algebra & Applications", 3, "Active", "B+")
-        };
+    private readonly IStudentAcademicRecordRepository? _academicRecordRepository;
+    private readonly IStudentRepository? _studentRepository;
 
-        return Task.FromResult(mockEnrollments);
+    public GetStudentEnrollmentsQueryHandler(
+        IStudentAcademicRecordRepository? academicRecordRepository = null,
+        IStudentRepository? studentRepository = null)
+    {
+        _academicRecordRepository = academicRecordRepository;
+        _studentRepository = studentRepository;
+    }
+
+    public async Task<IReadOnlyList<EnrollmentDto>> Handle(GetStudentEnrollmentsQuery request, CancellationToken cancellationToken)
+    {
+        if (_academicRecordRepository is null)
+        {
+            return Array.Empty<EnrollmentDto>();
+        }
+
+        var record = await _academicRecordRepository.GetByStudentIdAsync(request.StudentId, cancellationToken);
+
+        if (record is null && _studentRepository is not null && Guid.TryParse(request.StudentId, out var studentGuid))
+        {
+            var student = await _studentRepository.GetByIdAsync(StudentId.From(studentGuid), cancellationToken);
+            if (student is not null)
+            {
+                record = await _academicRecordRepository.GetByStudentIdAsync(student.EnrollmentNumber, cancellationToken);
+            }
+        }
+
+        if (record is null)
+        {
+            return Array.Empty<EnrollmentDto>();
+        }
+
+        return record.CourseRecords
+            .Select(c => new EnrollmentDto(
+                CourseCode: c.CourseCode,
+                CourseName: $"{c.CourseCode} ({c.SectionId})",
+                Credits: c.Credits,
+                Status: c.IsGraded ? "Completed" : "Active",
+                Grade: c.Grade?.ToString("F2")))
+            .ToList();
     }
 }

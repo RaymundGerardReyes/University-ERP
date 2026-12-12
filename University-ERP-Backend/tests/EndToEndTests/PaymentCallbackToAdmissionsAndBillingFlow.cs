@@ -8,6 +8,7 @@ using Admissions.Domain.Aggregates;
 using Admissions.Infrastructure.Persistence;
 using Admissions.Infrastructure.Repositories;
 using Contracts.IntegrationEvents.Administration;
+using Finance.Application.Features.CashTransactions;
 using Finance.Application.Features.PaymentSessions;
 using Finance.Domain.Aggregates;
 using Finance.Infrastructure.Persistence;
@@ -173,5 +174,63 @@ public sealed class PaymentCallbackToAdmissionsAndBillingFlow
         var settled = await billingRepo.GetByIdAsync(billing.Id);
         settled!.PaidAmount.Should().Be(1500m, "duplicate event replay with same PaymentReference must be idempotent");
         settled.Status.Should().Be("PAID");
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task OtcCashTransactionCompletion_PublishesPaymentVerifiedEvent_UnlocksAdmissionsAndSettlesBilling()
+    {
+        var dbId = Guid.NewGuid().ToString();
+        var financeDb = new FinanceDbContext(new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseInMemoryDatabase($"Finance_CashE2E_{dbId}").Options);
+        var admissionsDb = new AdmissionsDbContext(new DbContextOptionsBuilder<AdmissionsDbContext>()
+            .UseInMemoryDatabase($"Admissions_CashE2E_{dbId}").Options);
+
+        var billingRepo = new StudentBillingRepository(financeDb);
+        var cashRepo = new CashTransactionRepository(financeDb);
+        var appRepo = new AdmissionApplicationRepository(admissionsDb);
+
+        const string appId = "APP-2026-CASH-01";
+        var application = new AdmissionApplication(appId, "CAND-CASH-01", "BSCS");
+        admissionsDb.Set<AdmissionApplication>().Add(application);
+        await admissionsDb.SaveChangesAsync();
+
+        // Seed Finance billing using deterministic GUID matching Finance consumer resolution for non-GUID ReferenceId
+        using var md5 = System.Security.Cryptography.MD5.Create();
+        var deterministicGuid = new Guid(md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(appId)));
+        var billing = StudentBilling.IssueInvoice(deterministicGuid, 500.00m, "Application Fee OTC").Value;
+        await billingRepo.AddAsync(billing);
+
+        var cashTx = CashTransaction.Create(appId, 500.00m).Value;
+        await cashRepo.AddAsync(cashTx);
+        await cashRepo.SaveChangesAsync();
+
+        var publishedEvents = new List<object>();
+        var publisher = new TestPublisher(publishedEvents, async (evt, ct) =>
+        {
+            if (evt is PaymentVerifiedIntegrationEvent verifiedEvt)
+            {
+                await new FinancePaymentVerifiedConsumer(
+                    billingRepo, NullLogger<FinancePaymentVerifiedConsumer>.Instance).Handle(verifiedEvt, ct);
+                await new AdmissionsPaymentVerifiedConsumer(appRepo).Handle(verifiedEvt, ct);
+            }
+        });
+
+        var handler = new CompleteCashTransactionCommandHandler(cashRepo, publisher);
+        var first = await handler.Handle(new CompleteCashTransactionCommand(cashTx.TransactionToken), CancellationToken.None);
+        var duplicate = await handler.Handle(new CompleteCashTransactionCommand(cashTx.TransactionToken), CancellationToken.None);
+
+        first.IsSuccess.Should().BeTrue();
+        duplicate.IsFailure.Should().BeTrue();
+        duplicate.Error.Code.Should().Be("CashTransaction.AlreadyProcessed");
+
+        var updatedApp = await appRepo.GetByIdAsync(appId);
+        updatedApp!.ApplicationFeeStatus.Should().Be("Paid");
+
+        var updatedBilling = await billingRepo.GetByStudentIdAsync(deterministicGuid);
+        updatedBilling!.PaidAmount.Should().Be(500.00m);
+        updatedBilling.Status.Should().Be("PAID");
+
+        publishedEvents.Should().ContainSingle(e => e is PaymentVerifiedIntegrationEvent);
     }
 }
