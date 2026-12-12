@@ -104,11 +104,11 @@ import { FeatureRecord, CreateFeaturePayload } from './[FeatureName].types';
 
 export const [featureName]Api = {
   getRecords: async (): Promise<FeatureRecord[]> => {
-    const res = await apiClient.get('/api/v1/[domain]/[endpoint]');
+    const res = await apiClient.get('/[domain]/[endpoint]');
     return res.data;
   },
   createRecord: async (payload: CreateFeaturePayload): Promise<FeatureRecord> => {
-    const res = await apiClient.post('/api/v1/[domain]/[endpoint]', payload);
+    const res = await apiClient.post('/[domain]/[endpoint]', payload);
     return res.data;
   },
 };

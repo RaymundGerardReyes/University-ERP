@@ -35,7 +35,7 @@ This document establishes the mandatory architectural rules for developing, rout
   ```typescript
   // ❌ FORBIDDEN: Hides backend defects and server 500 errors
   try {
-    const res = await apiClient.get('/api/v1/governance/audits');
+    const res = await apiClient.get('/governance/audits');
     return res.data;
   } catch {
     return [ { id: 'AUD-01', ... } ];

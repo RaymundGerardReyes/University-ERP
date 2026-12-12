@@ -71,17 +71,17 @@ import { [FeatureName]Item, Create[FeatureName]Payload } from './[FeatureName].t
 
 export const [featureName]Api = {
   getAll: async (): Promise<[FeatureName]Item[]> => {
-    const response = await apiClient.get<[FeatureName]Item[]>('/api/v1/[domain]/[endpoint]');
+    const response = await apiClient.get<[FeatureName]Item[]>('/[domain]/[endpoint]');
     return response.data;
   },
 
   getById: async (id: string): Promise<[FeatureName]Item> => {
-    const response = await apiClient.get<[FeatureName]Item>(`/api/v1/[domain]/[endpoint]/${id}`);
+    const response = await apiClient.get<[FeatureName]Item>(`/[domain]/[endpoint]/${id}`);
     return response.data;
   },
 
   create: async (payload: Create[FeatureName]Payload): Promise<[FeatureName]Item> => {
-    const response = await apiClient.post<[FeatureName]Item>('/api/v1/[domain]/[endpoint]', payload);
+    const response = await apiClient.post<[FeatureName]Item>('/[domain]/[endpoint]', payload);
     return response.data;
   },
 };
