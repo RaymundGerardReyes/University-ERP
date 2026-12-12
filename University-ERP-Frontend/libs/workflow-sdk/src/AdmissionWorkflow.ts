@@ -20,7 +20,7 @@ export class AdmissionWorkflow {
           return await admissionsApi.verifyDocumentsAndForward(admissionId);
 
         case 'InterviewCompletion':
-          return await Promise.resolve({ success: true, newStatus: 'UnderAcademicEvaluation' });
+          return await admissionsApi.completeInterview(admissionId, remarks || 'Interview completed');
 
         case 'ChairpersonRecommendation':
           return await admissionsApi.recommendApplication(admissionId, remarks || 'Recommended');

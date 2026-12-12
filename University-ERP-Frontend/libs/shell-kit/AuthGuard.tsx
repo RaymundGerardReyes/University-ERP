@@ -35,6 +35,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, allowedRoles }) 
   else if (currentOrigin === portalRegistry.finance.url || hostname.startsWith('finance')) expectedRole = 'Finance';
   else if (currentOrigin === portalRegistry.registrar.url || hostname.startsWith('registrar')) expectedRole = 'Registrar';
   else if (currentOrigin === portalRegistry.applicant.url || hostname.startsWith('applicant')) expectedRole = 'Applicant';
+  else if (currentOrigin === portalRegistry.student.url || hostname.startsWith('student')) expectedRole = 'Student';
 
   const userRoles: string[] = user?.roles || (user?.role ? [user.role] : []);
   const requiredRoles = allowedRoles && allowedRoles.length > 0

@@ -95,6 +95,11 @@ export const admissionsApi = {
     return response.data;
   },
 
+  completeInterview: async (applicationId: string, remarks: string = '') => {
+    const response = await apiClient.post(`/admissions/${applicationId}/complete-interview`, { remarks });
+    return response.data;
+  },
+
   submitAcademicEvaluation: async (applicationId: string, decision: 'Accept' | 'Reject' | 'Waitlist', notes: string) => {
     const response = await apiClient.post(`${BASE_URL}/${applicationId}/evaluate`, { decision, notes });
     return response.data;
