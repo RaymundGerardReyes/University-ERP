@@ -50,50 +50,17 @@ public sealed class ApproveApplicationCommandHandler : IRequestHandler<ApproveAp
         {
             var endorseResult = application.Endorse();
             if (endorseResult.IsFailure) return endorseResult;
-
-            if (_publisher != null)
-            {
-                var integrationEvent = new Contracts.IntegrationEvents.StudentLifecycle.ApplicantAcceptedIntegrationEvent(
-                    Guid.NewGuid(),
-                    DateTime.UtcNow,
-                    application.ApplicantId ?? application.Id,
-                    application.ProgramId ?? "General",
-                    "AY 2026-2027"
-                );
-                await _publisher.Publish(integrationEvent, cancellationToken);
-            }
         }
         else if (request.Action == "Activate")
         {
             var newStudentId = $"STU-{DateTime.UtcNow.Year}-{new Random().Next(1000, 9999)}";
             var activateResult = application.ActivateEnrollment(newStudentId);
             if (activateResult.IsFailure) return activateResult;
-
-            if (_publisher != null)
-            {
-                foreach (var domainEvent in application.GetDomainEvents())
-                {
-                    await _publisher.Publish(domainEvent, cancellationToken);
-                }
-                application.ClearDomainEvents();
-            }
         }
         else if (request.Action == "Approve")
         {
             var acceptResult = application.Accept(request.Notes ?? "Approved by Faculty/Committee.");
             if (acceptResult.IsFailure) return acceptResult;
-
-            if (_publisher != null)
-            {
-                var integrationEvent = new Contracts.IntegrationEvents.StudentLifecycle.ApplicantAcceptedIntegrationEvent(
-                    Guid.NewGuid(),
-                    DateTime.UtcNow,
-                    application.ApplicantId ?? application.Id,
-                    application.ProgramId ?? "General",
-                    "AY 2026-2027"
-                );
-                await _publisher.Publish(integrationEvent, cancellationToken);
-            }
         }
         else if (request.Action == "Reject")
         {
@@ -105,8 +72,31 @@ public sealed class ApproveApplicationCommandHandler : IRequestHandler<ApproveAp
             return Result<bool>.Failure(new Error("Admissions.InvalidAction", $"Action '{request.Action}' is not supported."));
         }
 
-        // Persist the state change
+        // Persist the state change BEFORE publishing integration/domain events
         await _repository.SaveChangesAsync(cancellationToken);
+
+        if (_publisher != null)
+        {
+            if (request.Action == "Endorse" || request.Action == "Approve")
+            {
+                var integrationEvent = new Contracts.IntegrationEvents.StudentLifecycle.ApplicantAcceptedIntegrationEvent(
+                    Guid.NewGuid(),
+                    DateTime.UtcNow,
+                    application.ApplicantId ?? application.Id,
+                    application.ProgramId ?? "General",
+                    "AY 2026-2027"
+                );
+                await _publisher.Publish(integrationEvent, cancellationToken);
+            }
+            else if (request.Action == "Activate")
+            {
+                foreach (var domainEvent in application.GetDomainEvents())
+                {
+                    await _publisher.Publish(domainEvent, cancellationToken);
+                }
+                application.ClearDomainEvents();
+            }
+        }
         
         return Result<bool>.Success(true);
     }

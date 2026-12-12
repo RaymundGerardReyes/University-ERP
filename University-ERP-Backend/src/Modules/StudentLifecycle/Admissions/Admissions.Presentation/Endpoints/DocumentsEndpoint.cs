@@ -2,7 +2,9 @@ namespace Admissions.Presentation.Endpoints;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Net.Mime;
 using System.Text;
 
 [ApiController]
@@ -10,36 +12,58 @@ using System.Text;
 public sealed class DocumentsEndpoint : ControllerBase
 {
     private readonly ILogger<DocumentsEndpoint> _logger;
+    private readonly string _storageRoot;
 
-    public DocumentsEndpoint(ILogger<DocumentsEndpoint> logger)
+    public DocumentsEndpoint(ILogger<DocumentsEndpoint> logger, IConfiguration? configuration = null)
     {
         _logger = logger;
+        var configuredRoot = configuration?["Storage:AdmissionsRoot"];
+        _storageRoot = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(configuredRoot)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "documents")
+                : configuredRoot);
     }
 
     [HttpGet("{fileName}")]
     public IActionResult GetDocument([FromRoute] string fileName)
     {
-        _logger.LogInformation("DocumentsEndpoint triggered. Attempting to fetch: {FileName}", fileName);
-
-        // Set the explicit inline disposition header
-        Response.Headers.Append("Content-Disposition", $"inline; filename=\"{fileName}\"");
-
-        // 1. Attempt to serve the actual physical file if it exists on disk
-        var searchPaths = new[] {
-            fileName, // Absolute path or relative to CWD
-            System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", fileName),
-            System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "wwwroot", "documents", fileName),
-            System.IO.Path.Combine("d:\\University-ERP", fileName)
-        };
-
-        foreach (var path in searchPaths)
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            fileName.Contains("..", StringComparison.Ordinal) ||
+            fileName.Contains('/', StringComparison.Ordinal) ||
+            fileName.Contains('\\', StringComparison.Ordinal) ||
+            fileName.IndexOfAny(new[] { '\r', '\n', '\0', '"', ';' }) >= 0)
         {
-            if (System.IO.File.Exists(path))
-            {
-                _logger.LogInformation("Actual document found on disk at {FilePath}! Serving physical file.", path);
-                var contentType = fileName.EndsWith(".pdf", System.StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "application/octet-stream";
-                return PhysicalFile(System.IO.Path.GetFullPath(path), contentType, enableRangeProcessing: true);
-            }
+            return BadRequest(new { error = "Invalid document file name." });
+        }
+
+        var safeFileName = Path.GetFileName(fileName);
+        if (!string.Equals(safeFileName, fileName, StringComparison.Ordinal) ||
+            safeFileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            return BadRequest(new { error = "Invalid document file name." });
+        }
+
+        _logger.LogInformation("DocumentsEndpoint triggered. Attempting to fetch: {FileName}", safeFileName);
+
+        var rootWithSep = _storageRoot.EndsWith(Path.DirectorySeparatorChar)
+            ? _storageRoot
+            : _storageRoot + Path.DirectorySeparatorChar;
+        var resolvedPath = Path.GetFullPath(Path.Combine(_storageRoot, safeFileName));
+        if (!resolvedPath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { error = "Invalid document path." });
+        }
+
+        var disposition = new ContentDisposition { Inline = true, FileName = safeFileName };
+        Response.Headers.ContentDisposition = disposition.ToString();
+
+        if (System.IO.File.Exists(resolvedPath))
+        {
+            _logger.LogInformation("Actual document found on disk at {FilePath}! Serving physical file.", resolvedPath);
+            var contentType = safeFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                ? "application/pdf"
+                : "application/octet-stream";
+            return PhysicalFile(resolvedPath, contentType, enableRangeProcessing: true);
         }
 
         if (fileName.EndsWith(".pdf", System.StringComparison.OrdinalIgnoreCase))

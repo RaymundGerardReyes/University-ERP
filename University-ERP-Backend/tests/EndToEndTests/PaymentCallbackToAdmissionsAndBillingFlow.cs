@@ -20,6 +20,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using StudentInformation.Application.Consumers;
 using StudentInformation.Infrastructure.Persistence;
 using StudentInformation.Infrastructure.Repositories;
+using Finance.Application.Abstractions;
+using Finance.Presentation.Endpoints;
+using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Domain.Primitives;
 using Xunit;
 using AdmissionsPaymentVerifiedConsumer = Admissions.Application.Consumers.PaymentVerifiedIntegrationEventConsumer;
 using FinancePaymentVerifiedConsumer = Finance.Application.Consumers.PaymentVerifiedIntegrationEventConsumer;
@@ -232,5 +236,87 @@ public sealed class PaymentCallbackToAdmissionsAndBillingFlow
         updatedBilling.Status.Should().Be("PAID");
 
         publishedEvents.Should().ContainSingle(e => e is PaymentVerifiedIntegrationEvent);
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task Regression_VerifyDownpaymentAndCashierProcessPayment_SingleCreditBilling_AndRejectUnknownId()
+    {
+        var dbId = Guid.NewGuid().ToString();
+        var financeDb = new FinanceDbContext(new DbContextOptionsBuilder<FinanceDbContext>()
+            .UseInMemoryDatabase($"Finance_SingleCredit_{dbId}").Options);
+        var billingRepo = new StudentBillingRepository(financeDb);
+        var sessionRepo = new PaymentSessionRepository(financeDb);
+        var cashRepo = new CashTransactionRepository(financeDb);
+
+        var publishedEvents = new List<object>();
+        var publisher = new TestPublisher(publishedEvents, async (evt, ct) =>
+        {
+            if (evt is PaymentVerifiedIntegrationEvent verifiedEvt)
+            {
+                await new FinancePaymentVerifiedConsumer(
+                    billingRepo, NullLogger<FinancePaymentVerifiedConsumer>.Instance).Handle(verifiedEvt, ct);
+            }
+        });
+
+        // 1. EnrollmentFinanceEndpoint.VerifyDownpayment must credit StudentBilling exactly once + return 404 for unknown ID
+        var student1 = Guid.NewGuid();
+        var billing1 = StudentBilling.IssueInvoice(student1, 3000.00m, "Downpayment").Value;
+        await billingRepo.AddAsync(billing1);
+
+        var session1 = PaymentSession.Create($"INV-{billing1.Id}", student1.ToString(), 3000.00m, "Tuition").Value;
+        await sessionRepo.AddAsync(session1);
+        await sessionRepo.SaveChangesAsync();
+
+        var enrollmentEndpoint = new EnrollmentFinanceEndpoint(sessionRepo, cashRepo, billingRepo, publisher);
+        var verifyResp = await enrollmentEndpoint.VerifyDownpayment(session1.SessionId, CancellationToken.None);
+        verifyResp.Should().BeOfType<OkObjectResult>();
+
+        var unknownResp = await enrollmentEndpoint.VerifyDownpayment("UNKNOWN-SESSION-999", CancellationToken.None);
+        unknownResp.Should().BeOfType<NotFoundObjectResult>();
+
+        var settled1 = await billingRepo.GetByIdAsync(billing1.Id);
+        settled1!.PaidAmount.Should().Be(3000.00m, "VerifyDownpayment + Finance consumer must never double-credit");
+        settled1.Status.Should().Be("PAID");
+
+        // 2. CashierQueueEndpoint.ProcessPayment must credit StudentBilling exactly once
+        var student2 = Guid.NewGuid();
+        var billing2 = StudentBilling.IssueInvoice(student2, 2500.00m, "Cashier Tuition").Value;
+        await billingRepo.AddAsync(billing2);
+
+        var session2 = PaymentSession.Create($"INV-{billing2.Id}", student2.ToString(), 2500.00m, "Tuition").Value;
+        await sessionRepo.AddAsync(session2);
+        await sessionRepo.SaveChangesAsync();
+
+        var cashierEndpoint = new CashierQueueEndpoint(
+            cashRepo, sessionRepo, new StubCashDepositGatewayService("CSH-TXN-2026-01"), billingRepo, publisher);
+        var cashierResp = await cashierEndpoint.ProcessPayment(
+            new ProcessCashierPaymentRequest(session2.SessionId, 2500.00m, "OTC Cash", session2.SessionId),
+            CancellationToken.None);
+        cashierResp.Should().BeOfType<OkObjectResult>();
+
+        var settled2 = await billingRepo.GetByIdAsync(billing2.Id);
+        settled2!.PaidAmount.Should().Be(2500.00m, "CashierQueueEndpoint + Finance consumer must never double-credit");
+        settled2.Status.Should().Be("PAID");
+    }
+
+    private sealed class StubCashDepositGatewayService(string depositTxnId) : IPaymentGatewayService
+    {
+        public Task<Result<string>> ProcessChargeAsync(string paymentToken, decimal amount, string currency, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success(depositTxnId));
+        public Task<Result<string>> CreateCheckoutSessionAsync(string sessionId, decimal amount, string currency, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<string>.Success("https://checkout.local/session"));
+        public Task<Result<string>> CreateCheckoutSessionAsync(string sessionId, decimal amount, string currency, string? idempotencyKey, string? returnUrl, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success("https://checkout.local/session"));
+        public Task<Result<string>> CreateCheckoutSessionAsync(string transactionId, decimal amount, string gatewayName, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success("https://checkout.local/session"));
+        public Task<Result<string>> GeneratePaymentInstrumentAsync(string sessionId, decimal amount, string currency, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success("QR-DATA"));
+        public Task<Result<string>> ProcessCashDepositAsync(decimal amount, string reference, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success(depositTxnId));
+        public Task<Result<string>> ExecuteTransferAsync(string destinationAccount, decimal amount, string purpose, CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success("XFER-01"));
+        public Task<Result<string>> FetchStatementsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Result<string>.Success("[]"));
     }
 }

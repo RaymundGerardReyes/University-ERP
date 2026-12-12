@@ -45,7 +45,6 @@
     </Folder>
     <Folder Name="/src/Modules/Academic/StudentInformation/">
       <Project Path="University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Application/StudentInformation.Application.csproj" />
-      <Project Path="University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Contracts/StudentInformation.Contracts.csproj" />
       <Project Path="University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Domain/StudentInformation.Domain.csproj" />
       <Project Path="University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Infrastructure/StudentInformation.Infrastructure.csproj" />
       <Project Path="University-ERP-Backend/src/Modules/Academic/StudentInformation/StudentInformation.Presentation/StudentInformation.Presentation.csproj" />
@@ -273,4 +272,15 @@
     <Project Path="University-ERP-Backend/tests/DomainTests/UniversityErp.DomainTests.csproj" />
     <Project Path="University-ERP-Backend/tests/ArchitectureTests/UniversityErp.ArchitectureTests.csproj" />
   </Folder>
+  <Folder Name="/University-ERP-Backend/" />
+  <Folder Name="/University-ERP-Backend/src/" />
+  <Folder Name="/University-ERP-Backend/src/Modules/" />
+  <Folder Name="/University-ERP-Backend/src/Modules/Academic/" />
+  <Folder Name="/University-ERP-Backend/src/Modules/Academic/Curriculum/">
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Application/Curriculum.Application.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Domain/Curriculum.Domain.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Infrastructure/Curriculum.Infrastructure.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Presentation/Curriculum.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/University-ERP-Backend/src/SharedKernel/" />
 </Solution>

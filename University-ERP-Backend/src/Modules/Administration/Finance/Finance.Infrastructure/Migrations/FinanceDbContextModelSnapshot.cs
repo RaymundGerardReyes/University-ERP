@@ -112,6 +112,9 @@ namespace Finance.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ReturnUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("SessionId")
                         .IsRequired()
                         .HasMaxLength(100)

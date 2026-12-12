@@ -186,10 +186,21 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
         var session = await _paymentSessionRepository.GetBySessionIdAsync(paymentId, cancellationToken);
         if (session != null)
         {
-            session.Reconcile("CASHIER", "Manual Verification via Downpayment Console");
+            if (session.Status == "Paid" || session.Status == "Completed")
+            {
+                return Ok(new { success = true, referenceId = paymentId, status = "PAYMENT_VERIFIED", alreadyVerified = true });
+            }
+
+            var reconcileResult = session.Reconcile("CASHIER", "Manual Verification via Downpayment Console");
+            if (reconcileResult.IsFailure)
+            {
+                return BadRequest(new { success = false, message = reconcileResult.Error.Description });
+            }
             await _paymentSessionRepository.SaveChangesAsync(cancellationToken);
 
-            // Update associated StudentBilling if one exists
+            var paymentReference = session.GatewayTransactionId ?? session.BankReference ?? session.SessionId;
+
+            // Update associated StudentBilling if one exists (idempotent via [REF:] reference)
             Guid applicantGuid = Guid.TryParse(session.ApplicantId, out var parsedGuid)
                 ? parsedGuid
                 : GenerateDeterministicGuid(session.ApplicantId ?? "");
@@ -206,7 +217,7 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
 
             if (billing != null)
             {
-                billing.RecordPayment(session.Amount);
+                billing.RecordPayment(session.Amount, paymentReference);
                 await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
             }
 
@@ -218,8 +229,8 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
                     session.ApplicantId ?? session.SessionId,
                     session.InvoiceId ?? session.SessionId,
                     session.Amount,
-                    "USD",
-                    session.GatewayTransactionId ?? session.BankReference ?? session.SessionId,
+                    string.IsNullOrWhiteSpace(session.Currency) ? "PHP" : session.Currency,
+                    paymentReference,
                     DateTime.UtcNow
                 ), cancellationToken);
             }
@@ -230,7 +241,16 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
         var cashTxn = await _cashTransactionRepository.GetByTokenAsync(paymentId, cancellationToken);
         if (cashTxn != null)
         {
-            cashTxn.Complete();
+            if (cashTxn.Status == "Completed")
+            {
+                return Ok(new { success = true, referenceId = paymentId, status = "PAYMENT_VERIFIED", alreadyVerified = true });
+            }
+
+            var completeResult = cashTxn.Complete();
+            if (completeResult.IsFailure)
+            {
+                return BadRequest(new { success = false, message = completeResult.Error.Description });
+            }
             await _cashTransactionRepository.SaveChangesAsync(cancellationToken);
 
             if (_publisher != null)
@@ -241,7 +261,7 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
                     cashTxn.ReferenceId ?? cashTxn.TransactionToken,
                     cashTxn.TransactionToken,
                     cashTxn.Amount,
-                    "USD",
+                    "PHP",
                     cashTxn.TransactionToken,
                     DateTime.UtcNow
                 ), cancellationToken);
@@ -250,7 +270,7 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
             return Ok(new { success = true, referenceId = paymentId, status = "PAYMENT_VERIFIED" });
         }
 
-        return Ok(new { success = true, referenceId = paymentId, status = "PAYMENT_VERIFIED" });
+        return NotFound(new { success = false, message = $"Payment reference '{paymentId}' was not found." });
     }
 
     [HttpGet("clearance/candidates")]

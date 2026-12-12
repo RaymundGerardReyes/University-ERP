@@ -108,6 +108,10 @@ public class ModuleAuthorizationConvention : IControllerModelConvention
             {
                 controller.Filters.Add(new AuthorizeFilter("Portal.StudentRead.Access"));
             }
+            else if (name == "LmsEndpoint")
+            {
+                ApplyReadWritePolicies(controller, "Portal.StudentRead.Access", "Portal.Faculty.Access");
+            }
             else
             {
                 controller.Filters.Add(new AuthorizeFilter("Portal.Faculty.Access"));
@@ -115,14 +119,20 @@ public class ModuleAuthorizationConvention : IControllerModelConvention
             return;
         }
 
-        // 7. Administration Operations Portal
+        // 7. Payroll (Finance Console + Admin)
+        if (MatchesModule(ns, "Payroll"))
+        {
+            controller.Filters.Add(new AuthorizeFilter("Portal.Finance.Access"));
+            return;
+        }
+
+        // 8. Administration Operations Portal
         if (MatchesModule(ns, "AssetManagement") ||
             MatchesModule(ns, "Facilities") ||
             MatchesModule(ns, "HumanResources") ||
             MatchesModule(ns, "Inventory") ||
             MatchesModule(ns, "Library") ||
             MatchesModule(ns, "MessCanteen") ||
-            MatchesModule(ns, "Payroll") ||
             MatchesModule(ns, "Procurement") ||
             MatchesModule(ns, "Transport") ||
             MatchesModule(ns, "Administration"))

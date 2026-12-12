@@ -111,7 +111,11 @@ public sealed class CashierQueueEndpoint : ControllerBase
                     return BadRequest(new { success = false, message = depositResult.Error.Description });
                 }
 
-                cashTxn.Complete();
+                var completeResult = cashTxn.Complete();
+                if (completeResult.IsFailure)
+                {
+                    return BadRequest(new { success = false, message = completeResult.Error.Description });
+                }
                 await _cashTransactionRepository.SaveChangesAsync(cancellationToken);
 
                 if (_publisher != null)
@@ -140,10 +144,16 @@ public sealed class CashierQueueEndpoint : ControllerBase
                     return BadRequest(new { success = false, message = depositResult.Error.Description });
                 }
 
-                session.Reconcile("CASHIER-MAIN", request.Remarks ?? "Paid at cashier terminal");
+                var reconcileResult = session.Reconcile("CASHIER-MAIN", request.Remarks ?? "Paid at cashier terminal");
+                if (reconcileResult.IsFailure)
+                {
+                    return BadRequest(new { success = false, message = reconcileResult.Error.Description });
+                }
                 await _paymentSessionRepository.SaveChangesAsync(cancellationToken);
 
-                // Update associated StudentBilling if one exists
+                var paymentReference = depositResult.Value ?? session.SessionId;
+
+                // Update associated StudentBilling if one exists (idempotent via [REF:] reference)
                 if (_studentBillingRepository != null)
                 {
                     Guid applicantGuid = Guid.TryParse(session.ApplicantId, out var parsedGuid)
@@ -167,7 +177,7 @@ public sealed class CashierQueueEndpoint : ControllerBase
 
                     if (billing != null)
                     {
-                        billing.RecordPayment(session.Amount);
+                        billing.RecordPayment(session.Amount, paymentReference);
                         await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
                     }
                 }
@@ -180,8 +190,8 @@ public sealed class CashierQueueEndpoint : ControllerBase
                         session.ApplicantId,
                         session.InvoiceId,
                         session.Amount,
-                        session.Currency,
-                        depositResult.Value ?? session.SessionId,
+                        string.IsNullOrWhiteSpace(session.Currency) ? "PHP" : session.Currency,
+                        paymentReference,
                         DateTime.UtcNow
                     ), cancellationToken);
                 }

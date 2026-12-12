@@ -7,7 +7,7 @@ import {
     WaitlistEntryDto
 } from './Enrollment.types';
 
-const BASE_URL = '/api/registrar/enrollment';
+const BASE_URL = '/registrar/enrollment';
 
 export const enrollmentApi = {
     getWindows: async (): Promise<RegistrationWindowDto[]> => (await apiClient.get(`${BASE_URL}/windows`)).data,

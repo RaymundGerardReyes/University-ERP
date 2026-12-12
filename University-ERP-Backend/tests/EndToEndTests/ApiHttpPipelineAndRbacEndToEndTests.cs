@@ -216,6 +216,7 @@ public sealed class ApiHttpPipelineAndRbacEndToEndTests
     [InlineData(typeof(Admissions.Presentation.Endpoints.ApplicationsEndpoint), "Portal.ApplicantOrStaff.Access")]
     [InlineData(typeof(Finance.Presentation.Endpoints.CashTransactionsEndpoint), "Portal.Payment.Access")]
     [InlineData(typeof(Registrar.Presentation.Endpoints.ScheduleEndpoint), "Portal.FacultyOrRegistrar.Access")]
+    [InlineData(typeof(Payroll.Presentation.Endpoints.PayrollRunsEndpoint), "Portal.Finance.Access")]
     public void Regression_ModuleAuthorizationConvention_AssignsExactPolicy(Type controllerType, string expectedPolicy)
     {
         var convention = new ModuleAuthorizationConvention();
@@ -230,6 +231,60 @@ public sealed class ApiHttpPipelineAndRbacEndToEndTests
             .ToList();
 
         appliedPolicies.Should().ContainSingle().Which.Should().Be(expectedPolicy);
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task Regression_LmsEndpoint_AllowsStudentRead_AndRestrictsWritesToFaculty()
+    {
+        var convention = new ModuleAuthorizationConvention();
+        var controllerType = typeof(LearningManagement.Presentation.Endpoints.LmsEndpoint);
+        var model = new ControllerModel(controllerType.GetTypeInfo(), controllerType.GetCustomAttributes(true));
+
+        foreach (var method in controllerType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            model.Actions.Add(new ActionModel(method, method.GetCustomAttributes(true)));
+        }
+
+        convention.Apply(model);
+
+        var getAction = model.Actions.Single(a => a.ActionMethod.Name == "GetCourseContent");
+        getAction.Filters.OfType<AuthorizeFilter>()
+            .SelectMany(f => f.AuthorizeData ?? Enumerable.Empty<Microsoft.AspNetCore.Authorization.IAuthorizeData>())
+            .Select(d => d.Policy)
+            .Should().ContainSingle().Which.Should().Be("Portal.StudentRead.Access");
+
+        foreach (var writeName in new[] { "CreateSyllabus", "AddModule", "AddContent" })
+        {
+            var writeAction = model.Actions.Single(a => a.ActionMethod.Name == writeName);
+            writeAction.Filters.OfType<AuthorizeFilter>()
+                .SelectMany(f => f.AuthorizeData ?? Enumerable.Empty<Microsoft.AspNetCore.Authorization.IAuthorizeData>())
+                .Select(d => d.Policy)
+                .Should().ContainSingle().Which.Should().Be("Portal.Faculty.Access");
+        }
+
+        using var postReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/academic/lms/courses/SEC-1/syllabus")
+        {
+            Content = new StringContent("{}", Encoding.UTF8, "application/json")
+        };
+        postReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        var postResp = await _client.SendAsync(postReq);
+        postResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task Regression_PayrollEndpoint_AllowsFinance_AndBlocksStudent()
+    {
+        using var financeReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/payroll/records");
+        financeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Finance"));
+        var financeResp = await _client.SendAsync(financeReq);
+        financeResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var studentReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/payroll/records");
+        studentReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        var studentResp = await _client.SendAsync(studentReq);
+        studentResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

@@ -446,11 +446,12 @@ static async Task CreateFinanceSchemaAsync(IServiceProvider services, ILogger lo
         ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "BankReference" TEXT;
         ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "GatewayTransactionId" TEXT;
         ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "IdempotencyKey" TEXT;
+        ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "ReturnUrl" TEXT;
 
         INSERT INTO finance."StudentBillings" ("Id", "StudentId", "TotalAmount", "PaidAmount", "Description", "Status", "IssuedOnUtc")
         VALUES 
-            (gen_random_uuid(), '00000000-0000-0000-0000-000000000004', 4500.00, 0.00, 'Fall 2026 Tuition', 'Pending', NOW()),
-            (gen_random_uuid(), '00000000-0000-0000-0000-000000000004', 50.00, 50.00, 'Application Fee', 'Paid', NOW() - INTERVAL '5 days')
+            ('11111111-1111-1111-1111-111111111101', '00000000-0000-0000-0000-000000000004', 4500.00, 0.00, 'Fall 2026 Tuition', 'Pending', NOW()),
+            ('11111111-1111-1111-1111-111111111102', '00000000-0000-0000-0000-000000000004', 50.00, 50.00, 'Application Fee', 'Paid', NOW() - INTERVAL '5 days')
         ON CONFLICT ("Id") DO NOTHING;
         """;
     await using var cmd = new NpgsqlCommand(sql, conn);
