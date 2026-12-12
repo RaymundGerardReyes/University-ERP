@@ -274,6 +274,7 @@
   </Folder>
   <Folder Name="/University-ERP-Backend/" />
   <Folder Name="/University-ERP-Backend/src/" />
+  <Folder Name="/University-ERP-Backend/src/Contracts/" />
   <Folder Name="/University-ERP-Backend/src/Modules/" />
   <Folder Name="/University-ERP-Backend/src/Modules/Academic/" />
   <Folder Name="/University-ERP-Backend/src/Modules/Academic/Curriculum/">
@@ -281,6 +282,12 @@
     <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Domain/Curriculum.Domain.csproj" />
     <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Infrastructure/Curriculum.Infrastructure.csproj" />
     <Project Path="University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Presentation/Curriculum.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/University-ERP-Backend/src/Modules/Academic/Enrollment/">
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Application/Enrollment.Application.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Domain/Enrollment.Domain.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Infrastructure/Enrollment.Infrastructure.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Presentation/Enrollment.Presentation.csproj" />
   </Folder>
   <Folder Name="/University-ERP-Backend/src/SharedKernel/" />
 </Solution>

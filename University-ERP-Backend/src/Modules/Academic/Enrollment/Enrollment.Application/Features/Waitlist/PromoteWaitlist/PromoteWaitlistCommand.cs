@@ -12,37 +12,55 @@ public sealed class PromoteWaitlistCommandHandler : IRequestHandler<PromoteWaitl
 {
     private readonly IWaitlistRepository _waitlistRepository;
     private readonly ITermRegistrationRepository _registrationRepository;
+    private readonly IPublisher? _publisher;
 
     public PromoteWaitlistCommandHandler(
-        IWaitlistRepository waitlistRepository, 
-        ITermRegistrationRepository registrationRepository)
+        IWaitlistRepository waitlistRepository,
+        ITermRegistrationRepository registrationRepository,
+        IPublisher? publisher = null)
     {
         _waitlistRepository = waitlistRepository;
         _registrationRepository = registrationRepository;
+        _publisher = publisher;
     }
 
     public async Task<Result<bool>> Handle(PromoteWaitlistCommand request, CancellationToken cancellationToken)
     {
-        // 1. Find the next pending student in line for this specific section
         var nextInLine = await _waitlistRepository.GetNextPendingEntryAsync(request.SectionId, request.TermId, cancellationToken);
-        
         if (nextInLine == null)
         {
-            // No one is on the waitlist, naturally succeed without further action
             return Result<bool>.Success(true);
         }
 
-        // 2. Mark the waitlist entry as promoted
-        nextInLine.Promote();
-        await _waitlistRepository.UpdateAsync(nextInLine, cancellationToken);
-
-        // 3. Retrieve the promoted student's active registration
         var registration = await _registrationRepository.GetActiveRegistrationAsync(nextInLine.StudentId, cancellationToken);
-        
         if (registration != null)
         {
-            registration.AddCourse(nextInLine.SectionId, nextInLine.CourseCode, nextInLine.Credits);
+            var addResult = registration.AddCourse(nextInLine.SectionId, nextInLine.CourseCode, nextInLine.Credits);
+            if (addResult.IsFailure)
+            {
+                return addResult;
+            }
+        }
+
+        var promoteResult = nextInLine.Promote();
+        if (promoteResult.IsFailure)
+        {
+            return promoteResult;
+        }
+
+        await _waitlistRepository.UpdateAsync(nextInLine, cancellationToken);
+        if (registration != null)
+        {
             await _registrationRepository.UpdateAsync(registration, cancellationToken);
+        }
+
+        if (_publisher != null)
+        {
+            foreach (var domainEvent in nextInLine.GetDomainEvents())
+            {
+                await _publisher.Publish(domainEvent, cancellationToken);
+            }
+            nextInLine.ClearDomainEvents();
         }
 
         return Result<bool>.Success(true);

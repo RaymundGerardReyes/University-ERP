@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 // Import Application layers
 using AcademicScheduling.Application;
 using Curriculum.Infrastructure;
+using Enrollment.Application;
+using Enrollment.Infrastructure;
 using Examination.Application;
 using LearningManagement.Application;
 using Registrar.Application;
@@ -45,6 +47,10 @@ public static class AcademicModulesRegistration
         // 6. Curriculum (NEW — normalized academic program + curriculum plan)
         services.AddCurriculumApplicationModule();
         services.AddCurriculumModule(configuration);
+
+        // 7. Enrollment (TermRegistration + Waitlist)
+        services.AddEnrollmentApplicationModule();
+        services.AddEnrollmentModule(configuration);
 
         return services;
     }

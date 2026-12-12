@@ -11,32 +11,39 @@ public sealed record DropCourseCommand(string StudentId, string RegistrationLine
 public sealed class DropCourseCommandHandler : IRequestHandler<DropCourseCommand, Result<bool>>
 {
     private readonly ITermRegistrationRepository _repository;
+    private readonly IPublisher? _publisher;
 
-    public DropCourseCommandHandler(ITermRegistrationRepository repository)
+    public DropCourseCommandHandler(ITermRegistrationRepository repository, IPublisher? publisher = null)
     {
         _repository = repository;
+        _publisher = publisher;
     }
 
     public async Task<Result<bool>> Handle(DropCourseCommand request, CancellationToken cancellationToken)
     {
-        // 1. Retrieve the student's active registration aggregate
         var registration = await _repository.GetActiveRegistrationAsync(request.StudentId, cancellationToken);
-        
         if (registration == null)
         {
             return Result<bool>.Failure(new Error("Enrollment.NoActiveRegistration", "No active registration found for this student."));
         }
 
-        // 2. Delegate business logic to the aggregate
         var dropResult = registration.DropCourse(request.RegistrationLineItemId, request.Reason);
-        
         if (dropResult.IsFailure)
         {
             return dropResult;
         }
 
-        // 3. Persist the updated state to the database
+        // Persist BEFORE publishing domain events
         await _repository.UpdateAsync(registration, cancellationToken);
+
+        if (_publisher != null)
+        {
+            foreach (var domainEvent in registration.GetDomainEvents())
+            {
+                await _publisher.Publish(domainEvent, cancellationToken);
+            }
+            registration.ClearDomainEvents();
+        }
 
         return Result<bool>.Success(true);
     }

@@ -87,7 +87,8 @@ try
         .AddApplicationPart(typeof(CRM.Presentation.Endpoints.RegisterProspectEndpoint).Assembly)
         .AddApplicationPart(typeof(Communication.Presentation.Endpoints.SendMessageEndpoint).Assembly)
         .AddApplicationPart(typeof(Notification.Presentation.Endpoints.SendNotificationEndpoint).Assembly)
-        .AddApplicationPart(typeof(Curriculum.Presentation.Endpoints.CurriculumEndpoint).Assembly);
+        .AddApplicationPart(typeof(Curriculum.Presentation.Endpoints.CurriculumEndpoint).Assembly)
+        .AddApplicationPart(typeof(Enrollment.Presentation.Endpoints.RegistrationEndpoint).Assembly);
 
     builder.Services.AddOpenApi();
 

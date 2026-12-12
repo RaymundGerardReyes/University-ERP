@@ -2,6 +2,7 @@ namespace Enrollment.Infrastructure.Repositories;
 
 using Enrollment.Application.Abstractions;
 using Enrollment.Domain.Aggregates;
+using Enrollment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,9 +11,9 @@ using System.Threading.Tasks;
 
 public sealed class TermRegistrationRepository : ITermRegistrationRepository
 {
-    private readonly DbContext _dbContext;
+    private readonly EnrollmentDbContext _dbContext;
 
-    public TermRegistrationRepository(DbContext dbContext)
+    public TermRegistrationRepository(EnrollmentDbContext dbContext)
     {
         _dbContext = dbContext;
     }
@@ -43,7 +44,10 @@ public sealed class TermRegistrationRepository : ITermRegistrationRepository
 
     public async Task UpdateAsync(TermRegistration registration, CancellationToken cancellationToken = default)
     {
-        _dbContext.Set<TermRegistration>().Update(registration);
+        if (_dbContext.Entry(registration).State == EntityState.Detached)
+        {
+            _dbContext.TermRegistrations.Update(registration);
+        }
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

@@ -26,16 +26,24 @@ public sealed class WaitlistEntry : AggregateRoot<Guid>
         RequestedOnUtc = DateTime.UtcNow;
     }
 
-    public void Promote()
+    public Result<bool> Promote()
     {
+        if (!string.Equals(Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<bool>.Failure(new Error(
+                "Enrollment.WaitlistAlreadyProcessed",
+                $"Waitlist entry cannot be promoted from status '{Status}'."));
+        }
+
         Status = "PROMOTED";
-        
-        // Announce to the system that a promotion just happened
+
         RaiseDomainEvent(new Events.WaitlistPromotedDomainEvent(
-            Guid.NewGuid(), 
-            DateTime.UtcNow, 
-            StudentId, 
+            Guid.NewGuid(),
+            DateTime.UtcNow,
+            StudentId,
             CourseCode
         ));
+
+        return Result<bool>.Success(true);
     }
 }
