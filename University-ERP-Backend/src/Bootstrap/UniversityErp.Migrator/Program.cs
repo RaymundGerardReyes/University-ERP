@@ -244,24 +244,56 @@ static async Task CreateLearningManagementSchemaAsync(IServiceProvider services,
         );
 
         CREATE TABLE IF NOT EXISTS lms."OfflineAssessmentSubmissions" (
-            "AssessmentId" UUID NOT NULL PRIMARY KEY,
+            "AssessmentId" UUID NOT NULL,
             "StudentId" UUID NOT NULL,
             "CourseCode" VARCHAR(20) NOT NULL,
             "ModuleTitle" VARCHAR(200) NOT NULL,
             "AnswersJson" JSONB NOT NULL,
             "SubmittedAtUtc" TIMESTAMPTZ NOT NULL,
-            "IngestedAtUtc" TIMESTAMPTZ NOT NULL
+            "IngestedAtUtc" TIMESTAMPTZ NOT NULL,
+            PRIMARY KEY ("AssessmentId", "StudentId")
         );
 
+        DO $$
+        DECLARE pk_name TEXT;
+        BEGIN
+            SELECT c.conname INTO pk_name
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'lms' AND t.relname = 'OfflineAssessmentSubmissions'
+              AND c.contype = 'p' AND array_length(c.conkey, 1) = 1;
+            IF pk_name IS NOT NULL THEN
+                EXECUTE format('ALTER TABLE lms."OfflineAssessmentSubmissions" DROP CONSTRAINT %I', pk_name);
+                ALTER TABLE lms."OfflineAssessmentSubmissions" ADD PRIMARY KEY ("AssessmentId", "StudentId");
+            END IF;
+        END $$;
+
         CREATE TABLE IF NOT EXISTS lms."OfflineAssignmentSubmissions" (
-            "AssignmentId" UUID NOT NULL PRIMARY KEY,
+            "AssignmentId" UUID NOT NULL,
             "StudentId" UUID NOT NULL,
             "CourseCode" VARCHAR(20) NOT NULL,
             "AssignmentTitle" VARCHAR(200) NOT NULL,
             "EssayContent" TEXT NOT NULL,
             "SubmittedAtUtc" TIMESTAMPTZ NOT NULL,
-            "IngestedAtUtc" TIMESTAMPTZ NOT NULL
+            "IngestedAtUtc" TIMESTAMPTZ NOT NULL,
+            PRIMARY KEY ("AssignmentId", "StudentId")
         );
+
+        DO $$
+        DECLARE pk_name TEXT;
+        BEGIN
+            SELECT c.conname INTO pk_name
+            FROM pg_constraint c
+            JOIN pg_class t ON c.conrelid = t.oid
+            JOIN pg_namespace n ON t.relnamespace = n.oid
+            WHERE n.nspname = 'lms' AND t.relname = 'OfflineAssignmentSubmissions'
+              AND c.contype = 'p' AND array_length(c.conkey, 1) = 1;
+            IF pk_name IS NOT NULL THEN
+                EXECUTE format('ALTER TABLE lms."OfflineAssignmentSubmissions" DROP CONSTRAINT %I', pk_name);
+                ALTER TABLE lms."OfflineAssignmentSubmissions" ADD PRIMARY KEY ("AssignmentId", "StudentId");
+            END IF;
+        END $$;
         """;
 
     await using var cmd = new NpgsqlCommand(sql, conn);
@@ -546,8 +578,14 @@ static async Task SeedBaselineEnrolledStudentAsync(IServiceProvider services, IL
             "IdentityUserId" UUID NOT NULL,
             "EnrollmentNumber" VARCHAR(20) NOT NULL,
             "Status" VARCHAR(50) NOT NULL,
-            "EnrolledOnUtc" TIMESTAMPTZ NOT NULL
+            "EnrolledOnUtc" TIMESTAMPTZ NOT NULL,
+            "PhoneNumber" VARCHAR(50) NOT NULL DEFAULT '',
+            "EmergencyContactName" VARCHAR(200) NOT NULL DEFAULT '',
+            "EmergencyContactNumber" VARCHAR(50) NOT NULL DEFAULT ''
         );
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "PhoneNumber" VARCHAR(50) NOT NULL DEFAULT '';
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactName" VARCHAR(200) NOT NULL DEFAULT '';
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactNumber" VARCHAR(50) NOT NULL DEFAULT '';
 
         CREATE UNIQUE INDEX IF NOT EXISTS "IX_Students_EnrollmentNumber" ON academic."Students" ("EnrollmentNumber");
 
