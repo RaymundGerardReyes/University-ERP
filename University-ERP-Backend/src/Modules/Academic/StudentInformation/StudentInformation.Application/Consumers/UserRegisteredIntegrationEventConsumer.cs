@@ -25,6 +25,12 @@ public sealed class UserRegisteredIntegrationEventConsumer : INotificationHandle
             // Extract the enrollment number from the email (e.g., "student.stu-2026-1234@university.edu")
             var enrollmentNumber = notification.Email.Split('@')[0].Replace("student.", "", StringComparison.OrdinalIgnoreCase).ToUpper();
 
+            var existing = await _repository.GetByStudentIdAsync(enrollmentNumber, cancellationToken);
+            if (existing is not null)
+            {
+                return;
+            }
+
             // Create the official Academic Student aggregate
             var record = new StudentAcademicRecord(Guid.NewGuid(), enrollmentNumber);
 

@@ -228,12 +228,22 @@ namespace StudentInformation.Tests.Integration.Endpoints
         [Fact]
         public async Task TC57_GetStudentInformationPipeline_Should_Return_Details()
         {
-            var handler = new GetStudentProfileQueryHandler();
+            var student = StudentInformation.Domain.Aggregates.Student.Enroll(
+                StudentInformation.Domain.ValueObjects.StudentId.CreateUnique(),
+                Guid.NewGuid(),
+                "STU-1234",
+                DateTime.UtcNow).Value;
+            student.UpdateProfile("Alex", "Rivera", "BSCS");
+            await _studentRepository.AddAsync(student);
+
+            var handler = new GetStudentProfileQueryHandler(null, _studentRepository);
             var result = await handler.Handle(new GetStudentProfileQuery("STU-1234"), CancellationToken.None);
 
             result.Should().NotBeNull();
             result.Id.Should().Be("STU-1234");
             result.FirstName.Should().Be("Alex");
+            result.LastName.Should().Be("Rivera");
+            result.ProgramName.Should().Be("BSCS");
         }
 
         // ---------------------------------------------------------

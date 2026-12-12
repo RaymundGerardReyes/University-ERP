@@ -45,7 +45,7 @@ public sealed class CurriculumEndpoint : ControllerBase
 
         var result = await _sender.Send(normalizedCommand, cancellationToken);
         return result.IsSuccess
-            ? Ok(result)
+            ? Ok(new { success = result.Value })
             : BadRequest(new { error = result.Error.Code, message = result.Error.Description });
     }
 
@@ -58,7 +58,7 @@ public sealed class CurriculumEndpoint : ControllerBase
     {
         var result = await _sender.Send(new UpdatePrerequisiteEnforcementCommand(courseId, ruleId, isEnforced), cancellationToken);
         return result.IsSuccess
-            ? Ok(result)
+            ? Ok(new { success = result.Value })
             : BadRequest(new { error = result.Error.Code, message = result.Error.Description });
     }
 

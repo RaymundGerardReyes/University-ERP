@@ -12,10 +12,13 @@ public sealed class Student : AggregateRoot<StudentId>
     // Primitive mapping to the IdentityAccess module (no direct domain coupling)
     public Guid IdentityUserId { get; private set; } 
     public string EnrollmentNumber { get; private set; } = string.Empty;
+    public string FirstName { get; private set; } = string.Empty;
+    public string LastName { get; private set; } = string.Empty;
+    public string ProgramCode { get; private set; } = string.Empty;
     public EnrollmentStatus Status { get; private set; }
     public DateTime EnrolledOnUtc { get; private set; }
 
-public string PhoneNumber { get; private set; } = string.Empty;
+    public string PhoneNumber { get; private set; } = string.Empty;
     public string EmergencyContactName { get; private set; } = string.Empty;
     public string EmergencyContactNumber { get; private set; } = string.Empty;
     
@@ -60,6 +63,13 @@ public string PhoneNumber { get; private set; } = string.Empty;
             student.IdentityUserId));
 
         return Result<Student>.Success(student);
+    }
+
+    public void UpdateProfile(string firstName, string lastName, string? programCode = null)
+    {
+        if (!string.IsNullOrWhiteSpace(firstName)) FirstName = firstName.Trim();
+        if (!string.IsNullOrWhiteSpace(lastName)) LastName = lastName.Trim();
+        if (!string.IsNullOrWhiteSpace(programCode)) ProgramCode = programCode.Trim();
     }
 
     public void Suspend()

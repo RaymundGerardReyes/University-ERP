@@ -25,6 +25,11 @@ internal sealed class StudentRepository : IStudentRepository
         return await _dbContext.Students.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
     }
 
+    public async Task<Student?> GetByEnrollmentNumberAsync(string enrollmentNumber, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Students.FirstOrDefaultAsync(s => s.EnrollmentNumber == enrollmentNumber, cancellationToken);
+    }
+
     public async Task<bool> IsEnrollmentNumberUniqueAsync(string enrollmentNumber, CancellationToken cancellationToken = default)
     {
         return !await _dbContext.Students.AnyAsync(s => s.EnrollmentNumber == enrollmentNumber, cancellationToken);

@@ -32,7 +32,33 @@ public sealed class StudentAcademicRecordRepository : IStudentAcademicRecordRepo
 
     public async Task UpdateAsync(StudentAcademicRecord record, CancellationToken cancellationToken = default)
     {
-        _dbContext.AcademicRecords.Update(record);
+        var rootEntry = _dbContext.Entry(record);
+        if (rootEntry.State == EntityState.Detached)
+        {
+            _dbContext.AcademicRecords.Update(record);
+        }
+
+        foreach (var course in record.CourseRecords)
+        {
+            var entry = _dbContext.Entry(course);
+            if (entry.State == EntityState.Detached)
+            {
+                entry.State = EntityState.Added;
+            }
+            else if (entry.State == EntityState.Modified && rootEntry.State != EntityState.Added)
+            {
+                var tracked = await _dbContext.AcademicRecords
+                    .AsNoTracking()
+                    .Where(r => r.Id == record.Id)
+                    .SelectMany(r => r.CourseRecords)
+                    .AnyAsync(c => c.Id == course.Id, cancellationToken);
+                if (!tracked)
+                {
+                    entry.State = EntityState.Added;
+                }
+            }
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

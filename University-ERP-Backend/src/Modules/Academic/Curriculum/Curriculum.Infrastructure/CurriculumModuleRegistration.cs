@@ -4,8 +4,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Curriculum.Application.Abstractions;
+using Contracts.PublicApiContracts.Academic;
 using Curriculum.Infrastructure.Persistence;
 using Curriculum.Infrastructure.Repositories;
+using Curriculum.Infrastructure.Services;
 using MediatR;
 using System.Reflection;
 
@@ -40,6 +42,7 @@ public static class CurriculumModuleRegistration
         services.AddScoped<ICourseDefinitionRepository, CourseDefinitionRepository>();
         services.AddScoped<IAcademicProgramRepository, AcademicProgramRepository>();
         services.AddScoped<ICurriculumPlanRepository, CurriculumPlanRepository>();
+        services.AddScoped<IRegistrarCurriculumApi, RegistrarCurriculumApiAdapter>();
 
         return services;
     }

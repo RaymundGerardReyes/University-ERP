@@ -32,6 +32,7 @@ public sealed class StudentInformationDbContext : DbContext
                 cr.ToTable("CourseGradeRecords", "academic");
                 cr.WithOwner().HasForeignKey("StudentAcademicRecordId");
                 cr.HasKey(c => c.Id);
+                cr.Property(c => c.Id).ValueGeneratedNever();
             });
         });
 

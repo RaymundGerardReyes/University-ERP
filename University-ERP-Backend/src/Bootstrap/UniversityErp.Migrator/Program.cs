@@ -597,6 +597,9 @@ static async Task SeedBaselineEnrolledStudentAsync(IServiceProvider services, IL
         ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "PhoneNumber" VARCHAR(50) NOT NULL DEFAULT '';
         ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactName" VARCHAR(200) NOT NULL DEFAULT '';
         ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactNumber" VARCHAR(50) NOT NULL DEFAULT '';
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "FirstName" VARCHAR(100) NOT NULL DEFAULT '';
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "LastName" VARCHAR(100) NOT NULL DEFAULT '';
+        ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "ProgramCode" VARCHAR(50) NOT NULL DEFAULT '';
 
         CREATE SCHEMA IF NOT EXISTS registrar;
         CREATE TABLE IF NOT EXISTS registrar."CourseRegistrations" (

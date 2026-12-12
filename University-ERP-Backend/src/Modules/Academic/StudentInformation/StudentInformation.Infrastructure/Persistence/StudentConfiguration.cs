@@ -31,6 +31,15 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(s => s.FirstName)
+            .HasMaxLength(100);
+
+        builder.Property(s => s.LastName)
+            .HasMaxLength(100);
+
+        builder.Property(s => s.ProgramCode)
+            .HasMaxLength(50);
+
         // Convert the Enum to a string for readability in the database
         builder.Property(s => s.Status)
             .HasConversion<string>()

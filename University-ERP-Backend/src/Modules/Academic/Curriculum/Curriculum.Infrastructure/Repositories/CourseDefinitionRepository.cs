@@ -54,6 +54,23 @@ public sealed class CourseDefinitionRepository : ICourseDefinitionRepository
 
     public async Task UpdateAsync(CourseDefinition course, CancellationToken cancellationToken = default)
     {
+        foreach (var prereq in course.Prerequisites)
+        {
+            var entry = _dbContext.Entry(prereq);
+            if (entry.State == EntityState.Detached)
+            {
+                entry.State = EntityState.Added;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                var exists = await _dbContext.Prerequisites.AnyAsync(p => p.Id == prereq.Id, cancellationToken);
+                if (!exists)
+                {
+                    entry.State = EntityState.Added;
+                }
+            }
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

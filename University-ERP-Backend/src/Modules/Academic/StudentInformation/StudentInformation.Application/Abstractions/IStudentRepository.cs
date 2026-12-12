@@ -9,6 +9,7 @@ using StudentInformation.Domain.ValueObjects;
 public interface IStudentRepository
 {
     Task<Student?> GetByIdAsync(StudentId id, CancellationToken cancellationToken = default);
+    Task<Student?> GetByEnrollmentNumberAsync(string enrollmentNumber, CancellationToken cancellationToken = default) => Task.FromResult<Student?>(null);
     Task<bool> IsEnrollmentNumberUniqueAsync(string enrollmentNumber, CancellationToken cancellationToken = default);
     Task AddAsync(Student student, CancellationToken cancellationToken = default);
     Task UpdateAsync(Student student, CancellationToken cancellationToken = default);

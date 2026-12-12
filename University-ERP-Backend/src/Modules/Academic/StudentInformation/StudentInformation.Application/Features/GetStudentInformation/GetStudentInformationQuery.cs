@@ -68,9 +68,17 @@ public sealed class GetStudentProfileQueryHandler : IRequestHandler<GetStudentPr
             : null;
 
         Domain.Aggregates.Student? student = null;
-        if (_studentRepository is not null && Guid.TryParse(request.StudentId, out var studentGuid))
+        if (_studentRepository is not null)
         {
-            student = await _studentRepository.GetByIdAsync(StudentId.From(studentGuid), cancellationToken);
+            if (Guid.TryParse(request.StudentId, out var studentGuid))
+            {
+                student = await _studentRepository.GetByIdAsync(StudentId.From(studentGuid), cancellationToken);
+            }
+            else
+            {
+                student = await _studentRepository.GetByEnrollmentNumberAsync(request.StudentId, cancellationToken);
+            }
+
             if (record is null && student is not null && _academicRecordRepository is not null)
             {
                 record = await _academicRecordRepository.GetByStudentIdAsync(student.EnrollmentNumber, cancellationToken);
@@ -82,13 +90,18 @@ public sealed class GetStudentProfileQueryHandler : IRequestHandler<GetStudentPr
         var currentSemester = Math.Max(1, (earnedUnits / 18) + 1);
         var enrollmentYear = student?.EnrolledOnUtc.Year ?? DateTime.UtcNow.Year;
         var emailHandle = resolvedId.ToLowerInvariant().Replace(" ", ".");
+        var firstName = !string.IsNullOrWhiteSpace(student?.FirstName) ? student.FirstName : "Enrolled";
+        var lastName = !string.IsNullOrWhiteSpace(student?.LastName) ? student.LastName : resolvedId;
+        var programName = !string.IsNullOrWhiteSpace(student?.ProgramCode)
+            ? student.ProgramCode
+            : (record?.AcademicStanding ?? "GOOD");
 
         return new StudentProfileDto(
             Id: resolvedId,
-            FirstName: "Enrolled",
-            LastName: resolvedId,
+            FirstName: firstName,
+            LastName: lastName,
             Email: $"student.{emailHandle}@university.edu",
-            ProgramName: record?.AcademicStanding ?? "GOOD",
+            ProgramName: programName,
             CurrentSemester: currentSemester,
             Cgpa: (double)(record?.CumulativeGpa ?? 0m),
             TotalCreditsEarned: earnedUnits,

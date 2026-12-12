@@ -201,9 +201,13 @@ namespace StudentInformation.Tests.Integration.Persistence
             await _context.Set<StudentAcademicRecord>().FirstOrDefaultAsync(r => r.StudentId == id, ct);
         public async Task UpdateAsync(StudentAcademicRecord record, CancellationToken ct = default)
         {
-            _context.Set<StudentAcademicRecord>().Update(record);
+            if (_context.Entry(record).State == EntityState.Detached)
+            {
+                _context.Set<StudentAcademicRecord>().Update(record);
+            }
             await _context.SaveChangesAsync(ct);
         }
-        public Task<System.Collections.Generic.IReadOnlyList<StudentAcademicRecord>> GetAllAsync(CancellationToken ct = default) => throw new NotImplementedException();
+        public async Task<System.Collections.Generic.IReadOnlyList<StudentAcademicRecord>> GetAllAsync(CancellationToken ct = default) =>
+            await _context.Set<StudentAcademicRecord>().Include(r => r.CourseRecords).AsNoTracking().ToListAsync(ct);
     }
 }
