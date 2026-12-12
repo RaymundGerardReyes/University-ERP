@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PageHeader, Card, Table, Button, Badge, Modal, FormInput } from '@university-erp/ui-kit';
 import { useStatementOfAccount } from './StatementOfAccount.hooks';
 import { StudentAccountSummary } from './StatementOfAccount.types';
 import { toSafeArray } from '../../utils/arrayUtils';
 
 export const StatementOfAccountPage: React.FC = () => {
-  const [selectedStudentId, setSelectedStudentId] = useState<string>('stud-001');
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const { summaries: rawSummaries, activeStatement, isLoading, isDetailLoading, postAdjustment, isAdjusting } = useStatementOfAccount(selectedStudentId);
 
@@ -15,6 +15,12 @@ export const StatementOfAccountPage: React.FC = () => {
   const [adjustReason, setAdjustReason] = useState('');
 
   const summaries = toSafeArray<StudentAccountSummary>(rawSummaries);
+
+  useEffect(() => {
+    if (!selectedStudentId && summaries.length > 0) {
+      setSelectedStudentId(summaries[0].studentId);
+    }
+  }, [selectedStudentId, summaries]);
   const filteredSummaries = summaries.filter(
     (s: StudentAccountSummary) =>
       (s.studentName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||

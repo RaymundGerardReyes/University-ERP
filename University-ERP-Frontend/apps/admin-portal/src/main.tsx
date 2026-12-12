@@ -1,5 +1,5 @@
 import { bootstrapPortal } from '@university-erp/shell-kit';
 import { Routing } from '@shell/Routing';
-import '../../applicant-portal/src/theme.css';
+import '@university-erp/ui-kit/styles.css';
 
 bootstrapPortal(Routing);

@@ -1,9 +1,12 @@
+import { useAuth } from '@university-erp/auth-sdk';
 import { Badge, Card, PageHeader } from '@university-erp/ui-kit';
 import React from 'react';
 import { useHostelAllocation } from './HostelAllocation.hooks';
 
 export const HostelAllocationPage: React.FC = () => {
-  const { data: allocation, isLoading, isError } = useHostelAllocation();
+  const auth = useAuth() as any;
+  const studentId = auth?.user?.id || auth?.identity?.id || undefined;
+  const { data: allocation, isLoading, isError } = useHostelAllocation(studentId);
 
   if (isLoading) return <div className="skeleton" style={{ height: '300px' }} />;
   if (isError || !allocation) return <div className="stub-page fade-in"><div className="stub-title">Failed to load hostel allocation.</div></div>;

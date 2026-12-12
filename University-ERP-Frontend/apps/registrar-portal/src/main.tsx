@@ -2,7 +2,7 @@ import { createLogger } from '@university-erp/core-logger';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
-import '../../applicant-portal/src/theme.css';
+import '@university-erp/ui-kit/styles.css';
 
 const logger = createLogger('registrar-portal', 'Bootstrap');
 

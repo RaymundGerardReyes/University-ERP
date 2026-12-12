@@ -60,6 +60,7 @@ export const Routing: React.FC = () => {
           <Route path="/my-enrollments" element={<MyEnrollmentsPage />} />
           <Route path="/timetable" element={<TimetablePage />} />
           <Route path="/lms" element={<LearningManagementPage />} />
+          <Route path="/lms/:courseId" element={<LearningManagementPage />} />
           <Route path="/extracurriculars" element={<ExtracurricularsPage />} />
           <Route path="/cross-enrollment" element={<CrossEnrollmentPage />} />
           <Route path="/curriculum-progress" element={<CurriculumProgressPage />} />

@@ -1,7 +1,5 @@
 import { apiClient } from '../apiClient';
 
-// ─── DTOs ─────────────────────────────────────────────────────────────────────
-
 export interface PrerequisiteRuleDto {
   id: string;
   requiredCourseCode: string;
@@ -36,13 +34,13 @@ export interface CurriculumSubjectDto {
   title: string;
   units: number;
   department: string;
-  subjectType: string;   // "Core" | "GE" | "PE" | "NSTP" | "Professional" | "Elective"
+  subjectType: string;
   isElective: boolean;
   prerequisiteCodes: string[];
 }
 
 export interface CurriculumSemesterDto {
-  semester: string;      // "First" | "Second" | "Summer"
+  semester: string;
   totalUnits: number;
   subjects: CurriculumSubjectDto[];
 }
@@ -64,28 +62,51 @@ export interface ProgramCurriculumDto {
   years: CurriculumYearDto[];
 }
 
-// ─── API Client ───────────────────────────────────────────────────────────────
+function normalizeCourseCatalog(rows: any[]): CourseDefinitionDto[] {
+  return (rows ?? []).map((c: any) => ({
+    id: c.id ?? c.courseId ?? c.code,
+    code: c.code ?? '',
+    title: c.title ?? '',
+    units: Number(c.units ?? 0),
+    department: c.department ?? '',
+    status: c.status ?? 'Active',
+    description: c.description ?? '',
+    prerequisites: Array.isArray(c.prerequisites)
+      ? c.prerequisites.map((p: any) => ({
+          id: p.id ?? p.ruleId ?? p.requiredCourseCode,
+          requiredCourseCode: p.requiredCourseCode ?? '',
+          minimumGrade: p.minimumGrade ?? '',
+          isEnforced: Boolean(p.isEnforced),
+        }))
+      : [],
+  }));
+}
+
+function unwrapBooleanResult(data: any): boolean {
+  if (typeof data === 'boolean') return data;
+  if (data && typeof data === 'object') {
+    if (typeof data.value === 'boolean') return data.value;
+    if (typeof data.isSuccess === 'boolean') return data.isSuccess;
+  }
+  return Boolean(data);
+}
 
 export const registrarCurriculumApi = {
-  /** GET /api/v1/academic/registrar/curriculum/catalog — flat subject catalog */
   getSubjectCatalog: async (): Promise<CourseDefinitionDto[]> => {
-    const response = await apiClient.get<CourseDefinitionDto[]>('/academic/registrar/curriculum/catalog');
-    return response.data;
+    const response = await apiClient.get<any[]>('/academic/registrar/curriculum/catalog');
+    return normalizeCourseCatalog(response.data);
   },
 
-  /** GET /api/v1/academic/registrar/curriculum/catalog — alias for backward compatibility */
   getCurriculum: async (): Promise<CourseDefinitionDto[]> => {
-    const response = await apiClient.get<CourseDefinitionDto[]>('/academic/registrar/curriculum/catalog');
-    return response.data;
+    const response = await apiClient.get<any[]>('/academic/registrar/curriculum/catalog');
+    return normalizeCourseCatalog(response.data);
   },
 
-  /** GET /api/v1/academic/registrar/curriculum/programs — all academic programs */
   getAllPrograms: async (): Promise<AcademicProgramDto[]> => {
     const response = await apiClient.get<AcademicProgramDto[]>('/academic/registrar/curriculum/programs');
     return response.data;
   },
 
-  /** GET /api/v1/academic/registrar/curriculum/programs/{code} — full year/semester curriculum tree */
   getCurriculumByProgram: async (programCode: string): Promise<ProgramCurriculumDto> => {
     const response = await apiClient.get<ProgramCurriculumDto>(
       `/academic/registrar/curriculum/programs/${encodeURIComponent(programCode)}`
@@ -93,21 +114,22 @@ export const registrarCurriculumApi = {
     return response.data;
   },
 
-  /** POST /api/v1/academic/registrar/curriculum/catalog/{courseId} — update subject master data */
   updateMasterData: async (
     courseId: string,
     payload: { title: string; units: number; status: string; description: string }
   ): Promise<boolean> => {
-    const response = await apiClient.post(`/academic/registrar/curriculum/catalog/${courseId}`, payload);
-    return response.data;
+    const response = await apiClient.post(`/academic/registrar/curriculum/catalog/${courseId}`, {
+      courseId,
+      ...payload,
+    });
+    return unwrapBooleanResult(response.data);
   },
 
-  /** POST /api/v1/academic/registrar/curriculum/prerequisites/{courseId}/{ruleId}/enforcement */
   togglePrerequisite: async (courseId: string, ruleId: string, isEnforced: boolean): Promise<boolean> => {
     const response = await apiClient.post(
       `/academic/registrar/curriculum/prerequisites/${courseId}/${ruleId}/enforcement`,
       isEnforced
     );
-    return response.data;
+    return unwrapBooleanResult(response.data);
   },
 };
