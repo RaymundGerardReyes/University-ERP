@@ -55,7 +55,12 @@ public sealed class ClearanceEndpoint : ControllerBase
                           ?? await _studentBillingRepository.GetByStudentIdAsync(id, cancellationToken);
             if (billing != null)
             {
-                billing.ClearBalance();
+                var clearResult = billing.ClearBalance();
+                if (clearResult.IsFailure)
+                {
+                    return BadRequest(new { code = clearResult.Error.Code, message = clearResult.Error.Description });
+                }
+
                 await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
 
                 return Ok(new ClearanceCandidateDto(
@@ -75,20 +80,7 @@ public sealed class ClearanceEndpoint : ControllerBase
             }
         }
 
-        return Ok(new ClearanceCandidateDto(
-            Id: candidateId,
-            StudentNumber: "2026-CLEAR",
-            StudentName: "Candidate",
-            Program: "Academic Program",
-            GraduationTerm: "Midyear 2026",
-            OutstandingBalance: 0m,
-            UnreturnedAssetsCount: 0,
-            LibraryFines: 0m,
-            FinanceStatus: "CLEARED",
-            ClearanceSignOffDate: DateTime.UtcNow.ToString("yyyy-MM-dd"),
-            SignOffOfficer: "Finance Officer (Authorized)",
-            RejectionReason: null
-        ));
+        return NotFound(new { code = "Finance.CandidateNotFound", message = $"Clearance candidate '{candidateId}' was not found." });
     }
 
     [HttpPost("{candidateId}/reject")]

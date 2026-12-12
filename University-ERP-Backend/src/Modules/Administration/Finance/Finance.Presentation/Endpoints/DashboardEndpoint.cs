@@ -39,7 +39,8 @@ public sealed class DashboardEndpoint : ControllerBase
         decimal sessionsCollected = sessions.Where(s => s.Status == "Paid" || s.Status == "Completed").Sum(s => s.Amount);
         decimal cashCollected = cashTxns.Where(t => t.Status == "Completed").Sum(t => t.Amount);
 
-        decimal totalRevenue = billingCollected + sessionsCollected + cashCollected;
+        // StudentBilling.PaidAmount is the authoritative collected ledger (prevents triple-counting sessions + cash + billings)
+        decimal totalRevenue = billingCollected > 0m ? billingCollected : (sessionsCollected + cashCollected);
         decimal receivables = billings.Sum(b => Math.Max(0m, b.TotalAmount - b.PaidAmount));
         int pendingClearance = billings.Count(b => b.Status != "Cleared");
         int activeGrants = billings.Count(b => b.Description.Contains("Grant", StringComparison.OrdinalIgnoreCase));

@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Finance.Application.Abstractions;
+using Contracts.PublicApiContracts.Administration;
 using Finance.Infrastructure.Persistence;
+using Finance.Infrastructure.Services;
 using Finance.Infrastructure.Repositories;
 using Polly;
 using Polly.Extensions.Http;
@@ -31,6 +33,7 @@ public static class FinanceModuleRegistration
         services.Configure<PaymentGatewayOptions>(configuration.GetSection("PaymentGateway"));
 
         services.AddScoped<IStudentBillingRepository, StudentBillingRepository>();
+        services.AddScoped<IFinanceBillingApi, FinanceBillingApiAdapter>();
         
         // NEW: Register CashTransactionRepository
         services.AddScoped<ICashTransactionRepository, CashTransactionRepository>();
