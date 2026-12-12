@@ -42,4 +42,9 @@
     <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Domain\IdentityAccess.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Platform\IdentityAccess\IdentityAccess.Infrastructure\IdentityAccess.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Academic\Examination\Examination.Application\Examination.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academic\Examination\Examination.Domain\Examination.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Academic\Examination\Examination.Infrastructure\Examination.Infrastructure.csproj" />
+  </ItemGroup>
 </Project>

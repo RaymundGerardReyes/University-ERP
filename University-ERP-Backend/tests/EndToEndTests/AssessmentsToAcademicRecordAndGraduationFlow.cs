@@ -4,7 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Contracts.IntegrationEvents.Academic;
+using Examination.Application.Features.SubmitGrades;
+using Examination.Domain.Aggregates;
+using Examination.Infrastructure.Persistence;
+using Examination.Infrastructure.Repositories;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -87,5 +92,70 @@ public sealed class AssessmentsToAcademicRecordAndGraduationFlow
         var gradResult = reloaded.RequestGraduationClearance(120);
         gradResult.IsFailure.Should().BeTrue();
         gradResult.Error.Code.Should().Be("Graduation.NotGoodStanding");
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task ExaminationSubmitGradesHandler_PersistsGradebook_AndUpdatesStudentAcademicRecordGpa_EndToEnd()
+    {
+        var dbId = Guid.NewGuid().ToString();
+        await using var examDb = new ExaminationDbContext(new DbContextOptionsBuilder<ExaminationDbContext>()
+            .UseInMemoryDatabase($"Exam_Workflow4_{dbId}").Options);
+        await using var studentDb = new StudentInformationDbContext(new DbContextOptionsBuilder<StudentInformationDbContext>()
+            .UseInMemoryDatabase($"StudentInfo_Workflow4_{dbId}").Options);
+
+        var examRepo = new ExaminationRepository(examDb);
+        var recordRepo = new StudentAcademicRecordRepository(studentDb);
+
+        const string sectionId = "SEC-CS301-A";
+        const string studentId = "STU-2026-WF4";
+
+        examDb.GradebookRecords.Add(new GradebookRecord
+        {
+            Id = Guid.NewGuid().ToString(),
+            SectionId = sectionId,
+            StudentId = studentId,
+            StudentName = "Workflow Four Student",
+            Status = "Pending"
+        });
+        await examDb.SaveChangesAsync();
+
+        var record = new StudentAcademicRecord(Guid.NewGuid(), studentId);
+        record.AddCourseRecord(sectionId, "CS-301", 3);
+        await recordRepo.AddAsync(record);
+
+        var publishedEvents = new List<object>();
+        var publisher = new TestPublisher(publishedEvents, async (evt, ct) =>
+        {
+            if (evt is GradesPostedIntegrationEvent gradesEvent)
+            {
+                await new GradesPostedIntegrationEventConsumer(
+                    recordRepo, NullLogger<GradesPostedIntegrationEventConsumer>.Instance)
+                    .Handle(gradesEvent, ct);
+            }
+        });
+
+        using var payloadDoc = JsonDocument.Parse("""
+            {
+              "STU-2026-WF4": { "prelim": "3.25", "midterm": "3.50", "final": "3.80" }
+            }
+            """);
+
+        var submitHandler = new SubmitGradesCommandHandler(examRepo, publisher);
+        var submitResult = await submitHandler.Handle(
+            new SubmitGradesCommand(sectionId, payloadDoc.RootElement.Clone()),
+            CancellationToken.None);
+
+        submitResult.IsSuccess.Should().BeTrue();
+
+        var persistedGradebook = await examRepo.GetGradebookBySectionAsync(sectionId, CancellationToken.None);
+        persistedGradebook.Should().ContainSingle(r =>
+            r.StudentId == studentId && r.Prelim == 3.25m && r.Midterm == 3.50m && r.Final == 3.80m && r.Status == "Graded");
+
+        var updatedRecord = await recordRepo.GetByStudentIdAsync(studentId);
+        updatedRecord!.CumulativeGpa.Should().Be(3.80m);
+        updatedRecord.AcademicStanding.Should().Be("GOOD");
+        updatedRecord.TotalEarnedUnits.Should().Be(3);
+        publishedEvents.Should().ContainSingle(e => e is GradesPostedIntegrationEvent);
     }
 }

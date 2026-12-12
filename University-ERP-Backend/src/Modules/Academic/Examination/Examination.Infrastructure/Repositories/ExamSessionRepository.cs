@@ -31,10 +31,10 @@ public sealed class ExamSessionRepository : IExamSessionRepository
         await _dbContext.ExamSessions.AddAsync(session, cancellationToken);
     }
 
-    public Task UpdateAsync(ExamSession session, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(ExamSession session, CancellationToken cancellationToken = default)
     {
         _dbContext.ExamSessions.Update(session);
-        return Task.CompletedTask;
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)

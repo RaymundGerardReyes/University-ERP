@@ -11,4 +11,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Contracts\UniversityErp.Contracts.csproj" />
+  </ItemGroup>
 </Project>
