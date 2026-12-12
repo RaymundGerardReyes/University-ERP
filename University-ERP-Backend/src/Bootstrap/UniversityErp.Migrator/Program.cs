@@ -247,6 +247,30 @@ static async Task CreateLearningManagementSchemaAsync(IServiceProvider services,
             "AtRiskCount" INT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS lms."Syllabi" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "SectionId" VARCHAR(50) NOT NULL,
+            "Title" VARCHAR(256) NOT NULL,
+            "Description" TEXT NOT NULL DEFAULT '',
+            "IsPublished" BOOLEAN NOT NULL DEFAULT FALSE
+        );
+
+        CREATE TABLE IF NOT EXISTS lms."LearningModules" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "CourseSyllabusId" UUID NOT NULL REFERENCES lms."Syllabi" ("Id") ON DELETE CASCADE,
+            "Title" VARCHAR(256) NOT NULL,
+            "Description" TEXT NOT NULL DEFAULT '',
+            "OrderSequence" INT NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS lms."ContentItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "LearningModuleId" UUID NOT NULL REFERENCES lms."LearningModules" ("Id") ON DELETE CASCADE,
+            "Name" VARCHAR(256) NOT NULL,
+            "ContentType" VARCHAR(50) NOT NULL,
+            "ResourceUrl" TEXT NOT NULL DEFAULT ''
+        );
+
         CREATE TABLE IF NOT EXISTS lms."OfflineAssessmentSubmissions" (
             "AssessmentId" UUID NOT NULL,
             "StudentId" UUID NOT NULL,

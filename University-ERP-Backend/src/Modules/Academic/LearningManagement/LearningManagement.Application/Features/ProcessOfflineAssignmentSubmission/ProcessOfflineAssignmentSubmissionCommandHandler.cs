@@ -33,7 +33,7 @@ public sealed class ProcessOfflineAssignmentSubmissionCommandHandler : IRequestH
         }
 
         var submissionId = Guid.NewGuid();
-        // await _repository.SaveAssignmentSubmissionAsync(submissionId, request.AssignmentId, request.StudentId, request.EssayContent, request.SubmittedAtUtc, cancellationToken);
+        await _repository.SaveAssignmentSubmissionAsync(submissionId, request.AssignmentId, request.StudentId, request.EssayContent, request.SubmittedAtUtc, cancellationToken);
 
         var integrationEvent = new OfflineAssignmentSubmittedIntegrationEvent(
             EventId: Guid.NewGuid(),

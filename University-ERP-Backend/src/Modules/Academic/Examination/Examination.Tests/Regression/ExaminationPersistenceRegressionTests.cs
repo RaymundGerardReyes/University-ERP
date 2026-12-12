@@ -2,6 +2,7 @@ namespace Examination.Tests.Regression;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Contracts.IntegrationEvents.Academic;
@@ -61,6 +62,6 @@ public sealed class ExaminationPersistenceRegressionTests
 
         var persisted = await repo.GetExamResultsByStudentAsync(studentId);
         persisted.Should().ContainSingle(r => r.AssessmentId == assessmentId && r.IsPublished && r.Score == 94.5m);
-        published.Should().ContainSingle(e => e is ExamResultPublishedIntegrationEvent ev && ev.StudentId == studentId && ev.Grade == "A");
+        published.OfType<ExamResultPublishedIntegrationEvent>().Should().ContainSingle(ev => ev.StudentId == studentId && ev.Grade == "A");
     }
 }

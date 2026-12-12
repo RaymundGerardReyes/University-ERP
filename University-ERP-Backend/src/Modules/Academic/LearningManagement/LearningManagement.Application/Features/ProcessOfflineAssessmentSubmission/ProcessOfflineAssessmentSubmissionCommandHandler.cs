@@ -22,6 +22,18 @@ public sealed class ProcessOfflineAssessmentSubmissionCommandHandler : IRequestH
             return Result<bool>.Failure(new Error("LMS.EmptyPayload", "The assessment payload cannot be empty."));
         }
 
+        var assessmentId = System.Guid.TryParse(request.AssessmentId, out var aId) ? aId : System.Guid.NewGuid();
+        var studentId = System.Guid.TryParse(request.StudentId, out var sId) ? sId : System.Guid.NewGuid();
+        var submittedAt = System.DateTime.TryParse(request.SubmittedAtUtc, out var dt) ? dt.ToUniversalTime() : System.DateTime.UtcNow;
+
+        await _repository.SaveAssessmentSubmissionAsync(
+            System.Guid.NewGuid(),
+            assessmentId,
+            studentId,
+            request.EncryptedAnswersJson,
+            submittedAt,
+            cancellationToken);
+
         return Result<bool>.Success(true);
     }
 }

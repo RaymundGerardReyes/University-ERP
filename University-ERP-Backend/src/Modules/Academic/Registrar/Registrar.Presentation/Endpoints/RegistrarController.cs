@@ -9,6 +9,9 @@ using Academic.Application.Features.Registrar.GetPendingClearances;
 using global::Registrar.Application.Features.GetTranscriptRequests;
 using global::Registrar.Application.Features.GetGraduationCandidates;
 using global::Registrar.Application.Features.ProcessTranscriptRequest;
+using global::Registrar.Application.Features.LockSectionGrades;
+using global::Registrar.Application.Features.ValidateEnrollment;
+using global::Registrar.Application.Features.EvaluateCandidate;
 
 namespace Academic.Presentation.Endpoints
 {
@@ -67,7 +70,44 @@ namespace Academic.Presentation.Endpoints
             return Ok(result);
         }
 
+        [HttpPost("sections/{sectionId}/lock-grades")]
+        public async Task<IActionResult> LockSectionGrades([FromRoute] string sectionId, CancellationToken cancellationToken)
+        {
+            var result = await _sender.Send(new LockSectionGradesCommand(sectionId), cancellationToken);
+            if (result.IsFailure)
+            {
+                return result.Error.Code == "Registrar.NotFound"
+                    ? NotFound(new { code = result.Error.Code, message = result.Error.Description })
+                    : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+            }
+            return Ok(new { sectionId, message = result.Value });
+        }
+
+        [HttpPost("enrollment/validate")]
+        public async Task<IActionResult> ValidateEnrollment([FromBody] ValidateEnrollmentCommand command, CancellationToken cancellationToken)
+        {
+            var result = await _sender.Send(command, cancellationToken);
+            return result.IsSuccess
+                ? Ok(new { message = result.Value })
+                : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
+
+        [HttpPost("graduation/candidates/{studentId:guid}/evaluate")]
+        public async Task<IActionResult> EvaluateCandidate([FromRoute] Guid studentId, [FromBody] EvaluateCandidateRequest request, CancellationToken cancellationToken)
+        {
+            var result = await _sender.Send(new EvaluateCandidateCommand(studentId, request.FinalGpa), cancellationToken);
+            if (result.IsFailure)
+            {
+                return result.Error.Code == "Registrar.NotFound"
+                    ? NotFound(new { code = result.Error.Code, message = result.Error.Description })
+                    : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+            }
+            return Ok(new { studentId, message = result.Value });
+        }
+
         [HttpGet("security/audit-logs")]
         public IActionResult GetAuditLogs() => Ok(new List<object>());
     }
+
+    public sealed record EvaluateCandidateRequest(decimal FinalGpa);
 }
