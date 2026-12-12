@@ -83,6 +83,7 @@ try
     await SeedDefaultUsersAsync(host.Services, logger);
     await SeedProgramOfferingsAsync(host.Services, logger);
     await CreateCurriculumSchemaAsync(host.Services, logger);
+    await CreateEnrollmentSchemaAsync(host.Services, logger);
     await SeedCurriculumDataAsync(host.Services, logger);
     await SeedBaselineEnrolledStudentAsync(host.Services, logger);
 
@@ -114,6 +115,50 @@ static async Task RunMigrationsAsync<TContext>(IServiceProvider services, ILogge
 // EnsureCreatedAsync() is skipped when ANY tables exist in the DB — so we
 // use explicit DDL instead. All statements are idempotent (IF NOT EXISTS).
 // ─────────────────────────────────────────────────────────────────────────────
+static async Task CreateEnrollmentSchemaAsync(IServiceProvider services, ILogger logger)
+{
+    var rawConn = services.GetRequiredService<RawConnectionString>();
+    Console.WriteLine("Ensuring enrollment schema and tables exist via raw SQL...");
+    await using var conn = new NpgsqlConnection(rawConn.Value);
+    await conn.OpenAsync();
+
+    var sql = """
+        CREATE SCHEMA IF NOT EXISTS enrollment;
+
+        CREATE TABLE IF NOT EXISTS enrollment."TermRegistrations" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" VARCHAR(100) NOT NULL,
+            "TermId" VARCHAR(50) NOT NULL,
+            "Status" VARCHAR(50) NOT NULL,
+            "EnrolledCredits" INT NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS enrollment."RegistrationLineItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "TermRegistrationId" UUID NOT NULL REFERENCES enrollment."TermRegistrations" ("Id") ON DELETE CASCADE,
+            "SectionId" VARCHAR(100) NOT NULL,
+            "CourseCode" VARCHAR(50) NOT NULL,
+            "Credits" INT NOT NULL DEFAULT 3,
+            "Status" VARCHAR(50) NOT NULL,
+            "DropReason" TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS enrollment."WaitlistEntries" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" VARCHAR(100) NOT NULL,
+            "SectionId" VARCHAR(100) NOT NULL,
+            "TermId" VARCHAR(50) NOT NULL,
+            "CourseCode" VARCHAR(50) NOT NULL,
+            "Credits" INT NOT NULL DEFAULT 3,
+            "Status" VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+            "RequestedOnUtc" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        """;
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    await cmd.ExecuteNonQueryAsync();
+    Console.WriteLine("enrollment schema and tables are ready.");
+}
+
 static async Task CreateIdentitySchemaAsync(IServiceProvider services, ILogger logger)
 {
     var rawConn = services.GetRequiredService<RawConnectionString>();

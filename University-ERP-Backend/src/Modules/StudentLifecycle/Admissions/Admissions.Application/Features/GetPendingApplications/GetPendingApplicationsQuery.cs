@@ -53,17 +53,7 @@ public sealed class GetPendingApplicationsQueryHandler : IRequestHandler<GetPend
     {
         var allApplications = await _repository.GetAllAsync(cancellationToken); 
         
-        if (allApplications.Count == 0)
-        {
-            var defaultApp = new Admissions.Domain.Aggregates.AdmissionApplication(
-                "APP-2026-0001",
-                "2a1dc85f-5169-4ba7-acc5-6e92752b0ded",
-                "BSCS"
-            );
-            _repository.Add(defaultApp);
-            await _repository.SaveChangesAsync(cancellationToken);
-            allApplications = new List<Admissions.Domain.Aggregates.AdmissionApplication> { defaultApp };
-        }
+        // Read-only query: never mutate or auto-seed records inside GET
 
         var pendingApps = allApplications
             .Where(a => a.Status != "Enrolled")

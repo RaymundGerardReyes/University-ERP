@@ -76,16 +76,7 @@ public sealed class GetApplicantJourneyQueryHandler : IRequestHandler<GetApplica
 
         if (latestApp == null)
         {
-            latestApp = new Admissions.Domain.Aggregates.AdmissionApplication(Guid.NewGuid().ToString(), request.StudentId, "BSCS");
-            _repository.Add(latestApp);
-            await _repository.SaveChangesAsync(cancellationToken);
-        }
-        else if (!latestApp.Documents.Any())
-        {
-            latestApp.AddDocument("Birth Certificate (PSA)", "Pending");
-            latestApp.AddDocument("Form 137 / Transcript of Records", "Pending");
-            latestApp.AddDocument("Good Moral Certificate", "Pending");
-            await _repository.SaveChangesAsync(cancellationToken);
+            return null;
         }
 
         var milestones = latestApp.TimelineEvents.Select(t => new JourneyMilestoneDto(
