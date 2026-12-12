@@ -1,6 +1,8 @@
 namespace UniversityErp.Api.Middleware;
 
 using System;
+using System.Linq;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Authorization;
 
@@ -11,10 +13,19 @@ public class ModuleAuthorizationConvention : IControllerModelConvention
         var ns = controller.ControllerType.Namespace ?? string.Empty;
         var name = controller.ControllerType.Name;
 
-        // 1. Finance & Payment Portal
+        // 1. Finance & Payment Portal (action-aware on StatementsEndpoint so students/applicants can read without posting adjustments)
         if (MatchesModule(ns, "Finance"))
         {
-            if (name == "PaymentSessionEndpoint" || name == "EnrollmentFinanceEndpoint")
+            if (name == "StatementsEndpoint")
+            {
+                ApplyReadWritePolicies(controller, "Portal.Payment.Access", "Portal.Finance.Access");
+                return;
+            }
+
+            if (name == "PaymentSessionEndpoint" ||
+                name == "EnrollmentFinanceEndpoint" ||
+                name == "CashTransactionsEndpoint" ||
+                name == "StudentFinancialsEndpoint")
             {
                 controller.Filters.Add(new AuthorizeFilter("Portal.Payment.Access"));
             }
@@ -25,42 +36,86 @@ public class ModuleAuthorizationConvention : IControllerModelConvention
             return;
         }
 
-        // 2. Admissions Portal
+        // 2. Admissions Portal (Applicant-facing endpoints allow Applicant + staff; workflow/committee endpoints stay staff-only)
         if (MatchesModule(ns, "Admissions"))
         {
-            controller.Filters.Add(new AuthorizeFilter("Portal.Admission.Access"));
+            if (name == "ApplicationsEndpoint" ||
+                name == "ProgramsEndpoint" ||
+                name == "EligibilityEndpoint" ||
+                name == "GetApplicationStatusEndpoint" ||
+                name == "DocumentsEndpoint")
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.ApplicantOrStaff.Access"));
+            }
+            else
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.Admission.Access"));
+            }
             return;
         }
 
-        // 3. Registrar Portal (checked before Academic.* so Academic.Presentation.Endpoints.RegistrarController maps here)
+        // 3. Curriculum Portal (GET catalog/programs readable by all portal roles; POST mutations locked to Registrar/Admin)
+        if (MatchesModule(ns, "Curriculum"))
+        {
+            ApplyReadWritePolicies(controller, "Portal.Curriculum.Read", "Portal.Registrar.Access");
+            return;
+        }
+
+        // 4. Registrar Portal (ScheduleEndpoint shared with Faculty; remaining Registrar endpoints locked to Registrar/Admin)
         if (MatchesModule(ns, "Registrar") || name.StartsWith("Registrar", StringComparison.Ordinal))
         {
-            controller.Filters.Add(new AuthorizeFilter("Portal.Registrar.Access"));
+            var policy = name == "ScheduleEndpoint" ? "Portal.FacultyOrRegistrar.Access" : "Portal.Registrar.Access";
+            controller.Filters.Add(new AuthorizeFilter(policy));
             return;
         }
 
-        // 4. Student Portal
+        // 5. StudentInformation & Enrollment (Faculty advising/student-list endpoints map to Faculty; enrollment writes to Registrar; reads to StudentRead)
         if (MatchesModule(ns, "StudentInformation") || MatchesModule(ns, "Enrollment"))
         {
-            controller.Filters.Add(new AuthorizeFilter("Portal.Student.Access"));
+            if (name == "AdvisingEndpoint" || name == "FacultyStudentsEndpoint")
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.Faculty.Access"));
+            }
+            else if (name == "StudentsController")
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.Registrar.Access"));
+            }
+            else if (name == "GetStudentInformationEndpoints")
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.StudentRead.Access"));
+            }
+            else
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.Student.Access"));
+            }
             return;
         }
 
-        // 5. Faculty / Academic Operations Portal
+        // 6. Academic Operations Portal (Student-consumed timetable/offline endpoints allow StudentRead; remaining map to Faculty)
         if (MatchesModule(ns, "AcademicScheduling") ||
             MatchesModule(ns, "Assessments") ||
-            MatchesModule(ns, "Curriculum") ||
             MatchesModule(ns, "Examination") ||
             MatchesModule(ns, "LearningManagement") ||
             MatchesModule(ns, "Teaching") ||
             MatchesModule(ns, "Academic") ||
             ns.Contains(".Faculty", StringComparison.Ordinal))
         {
-            controller.Filters.Add(new AuthorizeFilter("Portal.Faculty.Access"));
+            if (name == "GetStudentTimetableEndpoint" ||
+                name == "DownloadModulePackageEndpoint" ||
+                name == "DownloadGradesPackageEndpoint" ||
+                name == "SyncOfflineAssignmentsEndpoint" ||
+                name == "SyncOfflineAssessmentsEndpoint")
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.StudentRead.Access"));
+            }
+            else
+            {
+                controller.Filters.Add(new AuthorizeFilter("Portal.Faculty.Access"));
+            }
             return;
         }
 
-        // 6. Administration Operations Portal
+        // 7. Administration Operations Portal
         if (MatchesModule(ns, "AssetManagement") ||
             MatchesModule(ns, "Facilities") ||
             MatchesModule(ns, "HumanResources") ||
@@ -74,9 +129,21 @@ public class ModuleAuthorizationConvention : IControllerModelConvention
         {
             controller.Filters.Add(new AuthorizeFilter("Portal.Admin.Access"));
         }
+    }
 
-        // IdentityAccess, Governance, Platform, and other StudentLifecycle endpoints fall back
-        // to the global RequireAuthenticatedUser FallbackPolicy (while [AllowAnonymous] actions remain public).
+    private static void ApplyReadWritePolicies(ControllerModel controller, string readPolicy, string writePolicy)
+    {
+        if (controller.Actions.Count == 0)
+        {
+            controller.Filters.Add(new AuthorizeFilter(writePolicy));
+            return;
+        }
+
+        foreach (var action in controller.Actions)
+        {
+            var isRead = action.Attributes.OfType<HttpGetAttribute>().Any();
+            action.Filters.Add(new AuthorizeFilter(isRead ? readPolicy : writePolicy));
+        }
     }
 
     private static bool MatchesModule(string ns, string module) =>

@@ -20,8 +20,6 @@ public sealed class CurriculumEndpoint : ControllerBase
 
     public CurriculumEndpoint(ISender sender) => _sender = sender;
 
-    // ─── Subject Catalog (existing) ───────────────────────────────────────────
-
     [HttpGet("catalog")]
     [ProducesResponseType(typeof(IReadOnlyList<CourseCatalogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSubjectCatalog(CancellationToken cancellationToken)
@@ -36,8 +34,16 @@ public sealed class CurriculumEndpoint : ControllerBase
         [FromBody] UpdateCourseMasterDataCommand command,
         CancellationToken cancellationToken)
     {
-        if (courseId != command.CourseId) return BadRequest();
-        var result = await _sender.Send(command, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(command.CourseId) && command.CourseId != courseId)
+        {
+            return BadRequest(new { error = "Curriculum.CourseIdMismatch", message = "Route courseId does not match request body CourseId." });
+        }
+
+        var normalizedCommand = string.IsNullOrWhiteSpace(command.CourseId)
+            ? command with { CourseId = courseId }
+            : command;
+
+        var result = await _sender.Send(normalizedCommand, cancellationToken);
         return result.IsSuccess
             ? Ok(result)
             : BadRequest(new { error = result.Error.Code, message = result.Error.Description });
@@ -56,9 +62,6 @@ public sealed class CurriculumEndpoint : ControllerBase
             : BadRequest(new { error = result.Error.Code, message = result.Error.Description });
     }
 
-    // ─── Academic Programs (new) ───────────────────────────────────────────────
-
-    /// <summary>GET /api/v1/academic/registrar/curriculum/programs — Returns all academic programs.</summary>
     [HttpGet("programs")]
     [ProducesResponseType(typeof(IReadOnlyList<AcademicProgramDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllPrograms(CancellationToken cancellationToken)
@@ -67,7 +70,6 @@ public sealed class CurriculumEndpoint : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>GET /api/v1/academic/registrar/curriculum/programs/{programCode} — Returns full curriculum for a program.</summary>
     [HttpGet("programs/{programCode}")]
     [ProducesResponseType(typeof(ProgramCurriculumDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -150,12 +150,16 @@ try
         // Define specific business/portal access policies
         options.AddPolicy("Portal.Admin.Access", policy => policy.RequireRole("Admin"));
         options.AddPolicy("Portal.Applicant.Access", policy => policy.RequireRole("Applicant"));
-        options.AddPolicy("Portal.Admission.Access", policy => policy.RequireRole("Admissions", "Admin"));
+        options.AddPolicy("Portal.Admission.Access", policy => policy.RequireRole("Admissions", "Faculty", "Registrar", "Admin"));
+        options.AddPolicy("Portal.ApplicantOrStaff.Access", policy => policy.RequireRole("Applicant", "Admissions", "Faculty", "Registrar", "Admin"));
         options.AddPolicy("Portal.Finance.Access", policy => policy.RequireRole("Finance", "Admin"));
         options.AddPolicy("Portal.Payment.Access", policy => policy.RequireRole("Finance", "Admin", "Applicant", "Student"));
-        options.AddPolicy("Portal.Student.Access", policy => policy.RequireRole("Student"));
-        options.AddPolicy("Portal.Faculty.Access", policy => policy.RequireRole("Faculty"));
-        options.AddPolicy("Portal.Registrar.Access", policy => policy.RequireRole("Registrar"));
+        options.AddPolicy("Portal.Student.Access", policy => policy.RequireRole("Student", "Admin"));
+        options.AddPolicy("Portal.StudentRead.Access", policy => policy.RequireRole("Student", "Faculty", "Registrar", "Admin"));
+        options.AddPolicy("Portal.Faculty.Access", policy => policy.RequireRole("Faculty", "Admin"));
+        options.AddPolicy("Portal.FacultyOrRegistrar.Access", policy => policy.RequireRole("Faculty", "Registrar", "Admin"));
+        options.AddPolicy("Portal.Registrar.Access", policy => policy.RequireRole("Registrar", "Admin"));
+        options.AddPolicy("Portal.Curriculum.Read", policy => policy.RequireRole("Applicant", "Student", "Faculty", "Admissions", "Registrar", "Admin"));
     });
 
     var app = builder.Build();

@@ -148,6 +148,20 @@ public sealed class ApiHttpPipelineAndRbacEndToEndTests
             $"role '{role}' must be denied access to '{method} {route}' by ModuleAuthorizationConvention");
     }
 
+    [Theory]
+    [Trait("Category", "Regression")]
+    [InlineData("Applicant", "POST", "/api/v1/finance/statements/00000000-0000-0000-0000-000000000001/adjustments")]
+    [InlineData("Applicant", "POST", "/api/v1/academic/registrar/curriculum/catalog/CS101")]
+    [InlineData("Student", "GET", "/api/v1/academic/advising/00000000-0000-0000-0000-000000000001/advisees")]
+    public async Task Regression_CrossRoleWriteActions_RemainBlockedForUnauthorizedPortals(string role, string method, string route)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), route);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt(role));
+        if (method == "POST") request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+        var response = await _client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact]
     [Trait("Category", "Regression")]
     public async Task Regression_HttpOnlyAuthTokenCookie_AuthenticatesAndEnforcesRolePolicy()
@@ -190,10 +204,14 @@ public sealed class ApiHttpPipelineAndRbacEndToEndTests
     [InlineData(typeof(Admissions.Presentation.Endpoints.FacultyAdmissionsEndpoint), "Portal.Admission.Access")]
     [InlineData(typeof(Academic.Presentation.Endpoints.RegistrarController), "Portal.Registrar.Access")]
     [InlineData(typeof(Registrar.Presentation.Endpoints.RegisterCourseEndpoint), "Portal.Registrar.Access")]
-    [InlineData(typeof(StudentInformation.Presentation.Endpoints.GetStudentInformationEndpoints), "Portal.Student.Access")]
+    [InlineData(typeof(StudentInformation.Presentation.Endpoints.GetStudentInformationEndpoints), "Portal.StudentRead.Access")]
     [InlineData(typeof(AcademicScheduling.Presentation.Endpoints.AllocateRoomEndpoint), "Portal.Faculty.Access")]
     [InlineData(typeof(HumanResources.Presentation.Endpoints.OnboardEmployeeEndpoint), "Portal.Admin.Access")]
     [InlineData(typeof(Procurement.Presentation.Endpoints.CreatePurchaseOrderEndpoint), "Portal.Admin.Access")]
+    [InlineData(typeof(StudentInformation.Presentation.Endpoints.AdvisingEndpoint), "Portal.Faculty.Access")]
+    [InlineData(typeof(Admissions.Presentation.Endpoints.ApplicationsEndpoint), "Portal.ApplicantOrStaff.Access")]
+    [InlineData(typeof(Finance.Presentation.Endpoints.CashTransactionsEndpoint), "Portal.Payment.Access")]
+    [InlineData(typeof(Registrar.Presentation.Endpoints.ScheduleEndpoint), "Portal.FacultyOrRegistrar.Access")]
     public void Regression_ModuleAuthorizationConvention_AssignsExactPolicy(Type controllerType, string expectedPolicy)
     {
         var convention = new ModuleAuthorizationConvention();
