@@ -1,33 +1,44 @@
 namespace AcademicScheduling.Application.Features.AllocateRoom;
 
-using MediatR;
-using SharedKernel.Domain.Primitives;
 using System;
-using AcademicScheduling.Application.Abstractions;
 using System.Threading;
 using System.Threading.Tasks;
+using AcademicScheduling.Application.Abstractions;
+using MediatR;
+using SharedKernel.Domain.Primitives;
 
 public sealed record AllocateRoomCommand(
-    string RoomNumber, 
-    string CourseCode, 
-    string DayOfWeek, 
-    TimeSpan StartTime, 
+    string RoomNumber,
+    string CourseCode,
+    string DayOfWeek,
+    TimeSpan StartTime,
     TimeSpan EndTime,
     int ExpectedCapacity
 ) : IRequest<Result<Guid>>;
 
 public sealed class AllocateRoomCommandHandler : IRequestHandler<AllocateRoomCommand, Result<Guid>>
 {
-    private readonly AcademicScheduling.Application.Abstractions.IAcademicSchedulingRepository _repository;
+    private readonly IAcademicSchedulingRepository _repository;
 
-    public AllocateRoomCommandHandler(AcademicScheduling.Application.Abstractions.IAcademicSchedulingRepository repository)
+    public AllocateRoomCommandHandler(IAcademicSchedulingRepository repository)
     {
         _repository = repository;
     }
 
     public async Task<Result<Guid>> Handle(AllocateRoomCommand request, CancellationToken cancellationToken)
     {
-        bool conflictExists = await _repository.HasRoomConflictAsync(request.RoomNumber, request.DayOfWeek, request.StartTime, request.EndTime, cancellationToken);
+        if (string.IsNullOrWhiteSpace(request.RoomNumber) || string.IsNullOrWhiteSpace(request.CourseCode) || string.IsNullOrWhiteSpace(request.DayOfWeek))
+        {
+            return Result<Guid>.Failure(new Error("Scheduling.InvalidInput", "RoomNumber, CourseCode, and DayOfWeek are required."));
+        }
+
+        if (request.StartTime >= request.EndTime)
+        {
+            return Result<Guid>.Failure(new Error("Scheduling.InvalidTime", "StartTime must be before EndTime."));
+        }
+
+        bool conflictExists = await _repository.HasRoomConflictAsync(
+            request.RoomNumber, request.DayOfWeek, request.StartTime, request.EndTime, cancellationToken);
 
         if (conflictExists)
         {
@@ -48,7 +59,7 @@ public sealed class AllocateRoomCommandHandler : IRequestHandler<AllocateRoomCom
 
         await _repository.AddRoomAllocationAsync(allocation, cancellationToken);
         await _repository.SaveChangesAsync(cancellationToken);
-        
+
         return Result<Guid>.Success(allocationId);
     }
 }

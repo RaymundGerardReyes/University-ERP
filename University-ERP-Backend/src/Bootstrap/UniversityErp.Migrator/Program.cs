@@ -338,6 +338,16 @@ static async Task CreateAcademicSchedulingSchemaAsync(IServiceProvider services,
             "EndTime" TIME NOT NULL,
             "ExpectedCapacity" INT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS academic_scheduling."ClassSessions" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "CourseCode" VARCHAR(50) NOT NULL,
+            "RoomNumber" VARCHAR(50) NOT NULL,
+            "FacultyId" UUID NOT NULL,
+            "DayOfWeek" VARCHAR(20) NOT NULL,
+            "StartTime" TIME NOT NULL,
+            "EndTime" TIME NOT NULL
+        );
         """;
     await using var cmd = new NpgsqlCommand(sql, conn);
     await cmd.ExecuteNonQueryAsync();

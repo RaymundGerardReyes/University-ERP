@@ -14,7 +14,7 @@ public static class AcademicSchedulingModuleRegistration
         services.AddDbContext<AcademicSchedulingDbContext>(options =>
             options.UseNpgsql(
                 configuration.GetConnectionString("DefaultConnection"),
-                npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "academicscheduling")
+                npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "academic_scheduling")
             ));
 
         services.AddScoped<IAcademicSchedulingRepository, AcademicSchedulingRepository>();

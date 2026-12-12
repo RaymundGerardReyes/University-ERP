@@ -1,17 +1,15 @@
 namespace AcademicScheduling.Application.Features.SubmitAttendance;
 
-using MediatR;
-using SharedKernel.Domain.Primitives;
+using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System;
 using AcademicScheduling.Application.Abstractions;
+using MediatR;
+using SharedKernel.Domain.Primitives;
 
-// 1. The CQRS Command Payload
-// Using 'object' for AttendanceData temporarily; this should be strongly typed to a specific DTO later
 public sealed record SubmitAttendanceCommand(string SectionId, object AttendanceData) : IRequest<Result<bool>>;
 
-// 2. The Command Handler
 public sealed class SubmitAttendanceCommandHandler : IRequestHandler<SubmitAttendanceCommand, Result<bool>>
 {
     private readonly IAcademicSchedulingRepository _repository;
@@ -23,11 +21,24 @@ public sealed class SubmitAttendanceCommandHandler : IRequestHandler<SubmitAtten
 
     public async Task<Result<bool>> Handle(SubmitAttendanceCommand request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.SectionId))
+        {
+            return Result<bool>.Failure(new Error("Scheduling.InvalidSection", "SectionId is required."));
+        }
+
+        string serializedJson = request.AttendanceData switch
+        {
+            null => "{}",
+            JsonElement je => je.GetRawText(),
+            string s when !string.IsNullOrWhiteSpace(s) => s,
+            _ => JsonSerializer.Serialize(request.AttendanceData)
+        };
+
         var record = new AcademicScheduling.Domain.Aggregates.AttendanceRecord
         {
             Id = Guid.NewGuid(),
             SectionId = request.SectionId,
-            Data = request.AttendanceData?.ToString() ?? "{}",
+            Data = serializedJson,
             SubmittedAtUtc = DateTime.UtcNow
         };
 
