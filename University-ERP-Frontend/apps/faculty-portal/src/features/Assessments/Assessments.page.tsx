@@ -13,6 +13,15 @@ export const AssessmentsPage: React.FC = () => {
     // Local state to hold draft grades before submission
     const [draftGrades, setDraftGrades] = useState<Record<string, { prelim: number|string, midterm: number|string, final: number|string }>>({});
 
+    if (!sectionId) {
+        return (
+            <div className="fade-in stub-page">
+                <h3 className="stub-title">Select a Section from Teaching Workspace</h3>
+                <p className="stub-subtitle">Choose a course section to open its official gradebook.</p>
+                <Button variant="primary" onClick={() => navigate('/teaching')}>Go to Teaching Workspace</Button>
+            </div>
+        );
+    }
     if (isLoading) return <div className="skeleton" style={{ height: '600px' }} />;
     if (isError || !roster) return <div className="stub-page">Failed to load gradebook.</div>;
 
@@ -28,7 +37,16 @@ export const AssessmentsPage: React.FC = () => {
 
     const handleSubmit = () => {
         if(window.confirm("Are you sure you want to submit these grades? This action will permanently update the students' academic records.")) {
-            submitGradesMutation.mutate(draftGrades);
+            const mergedPayload: Record<string, { prelim: number | string | null; midterm: number | string | null; final: number | string | null }> = {};
+            for (const student of roster) {
+                const draft = draftGrades[student.studentId];
+                mergedPayload[student.studentId] = {
+                    prelim: draft?.prelim !== undefined && draft.prelim !== '' ? draft.prelim : (student.prelim ?? null),
+                    midterm: draft?.midterm !== undefined && draft.midterm !== '' ? draft.midterm : (student.midterm ?? null),
+                    final: draft?.final !== undefined && draft.final !== '' ? draft.final : (student.final ?? null),
+                };
+            }
+            submitGradesMutation.mutate(mergedPayload);
         }
     };
 

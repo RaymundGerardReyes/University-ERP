@@ -28,7 +28,15 @@ export const TeachingPage: React.FC = () => {
         logger.info(`Submitting final grades for section: ${selectedSectionId}`);
         // Payload would typically be gathered from local form state, 
         // passing an empty object as a stub for the existing API contract.
-        submitGradesMutation.mutate({ sectionId: selectedSectionId, payload: {} });
+        const gradesPayload: Record<string, { prelim: number | null; midterm: number | null; final: number | null }> = {};
+        for (const row of gradebook ?? []) {
+            gradesPayload[row.studentId] = {
+                prelim: row.prelim ?? null,
+                midterm: row.midterm ?? null,
+                final: row.final ?? null,
+            };
+        }
+        submitGradesMutation.mutate(gradesPayload);
     };
 
     if (isCoursesLoading) return <div className="skeleton" style={{ height: '400px' }} />;

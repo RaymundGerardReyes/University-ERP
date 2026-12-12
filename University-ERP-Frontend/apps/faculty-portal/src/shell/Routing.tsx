@@ -58,6 +58,7 @@ export const Routing: React.FC = () => {
           <Route path="/lms/:sectionId" element={<LMSManagerPage />} />
           <Route path="/students" element={<StudentsPage />} />
           <Route path="/assessments" element={<AssessmentsPage />} />
+          <Route path="/assessments/:sectionId" element={<AssessmentsPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/advising" element={<AdvisingPage />} />
           <Route path="/schedule" element={<SchedulePage />} />
