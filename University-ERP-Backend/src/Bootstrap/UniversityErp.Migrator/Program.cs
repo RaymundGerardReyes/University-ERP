@@ -587,6 +587,44 @@ static async Task SeedBaselineEnrolledStudentAsync(IServiceProvider services, IL
         ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactName" VARCHAR(200) NOT NULL DEFAULT '';
         ALTER TABLE academic."Students" ADD COLUMN IF NOT EXISTS "EmergencyContactNumber" VARCHAR(50) NOT NULL DEFAULT '';
 
+        CREATE SCHEMA IF NOT EXISTS registrar;
+        CREATE TABLE IF NOT EXISTS registrar."CourseRegistrations" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" UUID NOT NULL,
+            "CourseCode" VARCHAR(50) NOT NULL,
+            "AcademicTerm" VARCHAR(50) NOT NULL,
+            "RegistrationStatus" VARCHAR(50) NOT NULL,
+            "RegisteredOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS registrar."CourseSections" (
+            "Id" VARCHAR(100) NOT NULL PRIMARY KEY,
+            "CourseCode" VARCHAR(50) NOT NULL,
+            "Schedule" VARCHAR(100) NOT NULL,
+            "Room" VARCHAR(100) NOT NULL,
+            "FacultyId" UUID NOT NULL,
+            "Status" VARCHAR(50) NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS registrar."GraduationClearances" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" UUID NOT NULL,
+            "DegreeProgram" VARCHAR(200) NOT NULL,
+            "AcademicRequirementsMet" BOOLEAN NOT NULL,
+            "FinancialObligationsCleared" BOOLEAN NOT NULL,
+            "ClearanceStatus" VARCHAR(50) NOT NULL,
+            "CumulativeGPA" DECIMAL(5,2) NOT NULL,
+            "LatinHonors" VARCHAR(100) NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS registrar."TranscriptRequests" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" UUID NOT NULL,
+            "RequestStatus" VARCHAR(50) NOT NULL,
+            "Purpose" VARCHAR(255) NOT NULL,
+            "RequestedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
         CREATE UNIQUE INDEX IF NOT EXISTS "IX_Students_EnrollmentNumber" ON academic."Students" ("EnrollmentNumber");
 
         CREATE TABLE IF NOT EXISTS academic."StudentAcademicRecords" (

@@ -1,18 +1,42 @@
 namespace Registrar.Application.Features.RequestTranscript;
 
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using MediatR;
+using Registrar.Application.Abstractions;
+using Registrar.Domain.Aggregates;
 using SharedKernel.Domain.Primitives;
 
 public sealed record RequestTranscriptCommand(Guid StudentId, string Purpose) : IRequest<Result<Guid>>;
 
 public sealed class RequestTranscriptCommandHandler : IRequestHandler<RequestTranscriptCommand, Result<Guid>>
 {
-    public Task<Result<Guid>> Handle(RequestTranscriptCommand request, CancellationToken cancellationToken)
+    private readonly IRegistrarRepository? _repository;
+
+    public RequestTranscriptCommandHandler(IRegistrarRepository? repository = null)
     {
-        // 1. In a real scenario, check StudentInformation context for financial/academic clearance
-        // 2. Persist to Registrar DB via IRegistrarRepository
-        
-        var transcriptId = Guid.NewGuid();
-        return Task.FromResult(Result<Guid>.Success(transcriptId));
+        _repository = repository;
+    }
+
+    public async Task<Result<Guid>> Handle(RequestTranscriptCommand request, CancellationToken cancellationToken)
+    {
+        if (request.StudentId == Guid.Empty)
+        {
+            return Result<Guid>.Failure(new Error("Registrar.InvalidStudent", "StudentId is required."));
+        }
+
+        var createResult = TranscriptRequest.Create(request.StudentId, request.Purpose);
+        if (createResult.IsFailure)
+        {
+            return Result<Guid>.Failure(createResult.Error);
+        }
+
+        if (_repository is not null)
+        {
+            await _repository.AddTranscriptRequestAsync(createResult.Value, cancellationToken);
+        }
+
+        return Result<Guid>.Success(createResult.Value.Id);
     }
 }

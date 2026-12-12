@@ -47,4 +47,7 @@
     <ProjectReference Include="..\..\src\Modules\Academic\Examination\Examination.Domain\Examination.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Academic\Examination\Examination.Infrastructure\Examination.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Academic\Registrar\Registrar.Infrastructure\Registrar.Infrastructure.csproj" />
+  </ItemGroup>
 </Project>

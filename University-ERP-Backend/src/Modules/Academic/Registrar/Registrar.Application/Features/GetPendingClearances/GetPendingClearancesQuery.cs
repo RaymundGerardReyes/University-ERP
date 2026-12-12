@@ -1,12 +1,13 @@
-using MediatR;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MediatR;
+using global::Registrar.Application.Abstractions;
 
 namespace Academic.Application.Features.Registrar.GetPendingClearances
 {
-    // 1. The DTO representing a student clearance request
     public sealed record PendingClearanceDto(
         string StudentId,
         string FullName,
@@ -16,23 +17,35 @@ namespace Academic.Application.Features.Registrar.GetPendingClearances
         string RequestDate
     );
 
-    // 2. The MediatR Query
     public sealed record GetPendingClearancesQuery() : IRequest<IReadOnlyList<PendingClearanceDto>>;
 
-    // 3. The Handler containing the business logic
     public sealed class GetPendingClearancesQueryHandler : IRequestHandler<GetPendingClearancesQuery, IReadOnlyList<PendingClearanceDto>>
     {
-        public Task<IReadOnlyList<PendingClearanceDto>> Handle(GetPendingClearancesQuery request, CancellationToken cancellationToken)
-        {
-            // Simulated database records for the UI. 
-            // To be replaced with: await _repository.GetPendingClearancesAsync(cancellationToken);
-            var mockClearances = new List<PendingClearanceDto>
-            {
-                new("STU-2023-042", "Emma Watson", "B.S. Information Technology", "Graduation", "Pending Library Clearance", DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd")),
-                new("STU-2024-108", "Liam Chen", "B.S. Computer Science", "Transfer", "Pending Finance Clearance", DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd"))
-            };
+        private readonly IRegistrarRepository? _repository;
 
-            return Task.FromResult<IReadOnlyList<PendingClearanceDto>>(mockClearances);
+        public GetPendingClearancesQueryHandler(IRegistrarRepository? repository = null)
+        {
+            _repository = repository;
+        }
+
+        public async Task<IReadOnlyList<PendingClearanceDto>> Handle(GetPendingClearancesQuery request, CancellationToken cancellationToken)
+        {
+            if (_repository is null)
+            {
+                return Array.Empty<PendingClearanceDto>();
+            }
+
+            var pending = await _repository.GetPendingGraduationClearancesAsync(cancellationToken);
+
+            return pending
+                .Select(c => new PendingClearanceDto(
+                    StudentId: c.StudentId.ToString(),
+                    FullName: $"Student {c.StudentId.ToString()[..8]}",
+                    Program: c.DegreeProgram,
+                    ClearanceType: "Graduation",
+                    Status: c.ClearanceStatus,
+                    RequestDate: DateTime.UtcNow.ToString("yyyy-MM-dd")))
+                .ToList();
         }
     }
 }
