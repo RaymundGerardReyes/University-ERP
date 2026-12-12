@@ -34,7 +34,7 @@ public sealed class LearningManagementDbContext : DbContext
         modelBuilder.Entity<OfflineAssessmentSubmissionEntity>(entity =>
         {
             entity.ToTable("OfflineAssessmentSubmissions");
-            entity.HasKey(e => e.AssessmentId);
+            entity.HasKey(e => new { e.AssessmentId, e.StudentId });
             entity.Property(e => e.CourseCode).HasMaxLength(20).IsRequired();
             entity.Property(e => e.ModuleTitle).HasMaxLength(200).IsRequired();
             entity.Property(e => e.AnswersJson).HasColumnType("jsonb").IsRequired();
@@ -43,15 +43,13 @@ public sealed class LearningManagementDbContext : DbContext
         modelBuilder.Entity<OfflineAssignmentSubmissionEntity>(entity =>
         {
             entity.ToTable("OfflineAssignmentSubmissions");
-            entity.HasKey(e => e.AssignmentId);
+            entity.HasKey(e => new { e.AssignmentId, e.StudentId });
             entity.Property(e => e.CourseCode).HasMaxLength(20).IsRequired();
             entity.Property(e => e.AssignmentTitle).HasMaxLength(200).IsRequired();
             entity.Property(e => e.EssayContent).HasColumnType("text").IsRequired();
         });
     }
 }
-
-// ─── Persistence Entities ──────────────────────────────────────────────────────
 
 public sealed class OfflineAssessmentSubmissionEntity
 {

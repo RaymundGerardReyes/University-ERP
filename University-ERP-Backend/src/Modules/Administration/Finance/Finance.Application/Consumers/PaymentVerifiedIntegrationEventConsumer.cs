@@ -31,7 +31,6 @@ public sealed class PaymentVerifiedIntegrationEventConsumer : INotificationHandl
 
         StudentBilling? billing = null;
 
-        // 1. Try resolving by InvoiceId
         if (!string.IsNullOrWhiteSpace(notification.InvoiceId))
         {
             var rawInvoiceId = notification.InvoiceId.Replace("INV-", "");
@@ -41,7 +40,6 @@ public sealed class PaymentVerifiedIntegrationEventConsumer : INotificationHandl
             }
         }
 
-        // 2. Try resolving by ApplicantId (Guid or Deterministic Guid)
         if (billing == null && !string.IsNullOrWhiteSpace(notification.ApplicantId))
         {
             Guid applicantGuid = Guid.TryParse(notification.ApplicantId, out var parsedGuid)
@@ -53,10 +51,10 @@ public sealed class PaymentVerifiedIntegrationEventConsumer : INotificationHandl
 
         if (billing != null)
         {
-            billing.RecordPayment(notification.AmountPaid);
+            billing.RecordPayment(notification.AmountPaid, notification.PaymentReference);
             await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
-            _logger.LogInformation("Successfully updated StudentBilling {BillingId} with verified payment of {Amount}. Current Status: {Status}",
-                billing.Id, notification.AmountPaid, billing.Status);
+            _logger.LogInformation("Processed PaymentVerifiedIntegrationEvent for StudentBilling {BillingId} (Ref: {Reference}). Status: {Status}",
+                billing.Id, notification.PaymentReference, billing.Status);
         }
         else
         {
@@ -73,4 +71,3 @@ public sealed class PaymentVerifiedIntegrationEventConsumer : INotificationHandl
         return new Guid(hash);
     }
 }
-

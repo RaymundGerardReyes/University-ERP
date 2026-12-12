@@ -3,6 +3,7 @@ namespace Finance.Application.Abstractions;
 public class PaymentGatewayOptions
 {
     public string SecretKey { get; set; } = string.Empty;
+    public string InternalBffKey { get; set; } = string.Empty;
     public string WebhookSecret { get; set; } = string.Empty;
     public string WebhookUrl { get; set; } = string.Empty;
     public string SuccessUrl { get; set; } = string.Empty;

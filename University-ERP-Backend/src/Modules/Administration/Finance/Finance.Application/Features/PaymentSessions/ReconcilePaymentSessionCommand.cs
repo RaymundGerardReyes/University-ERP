@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System;
 
-// The CQRS Command mapped to POST /api/v1/finance/payment-sessions/{sessionId}/reconcile
 public sealed record ReconcilePaymentSessionCommand(string SessionId, string CashierId, string Remarks) : IRequest<Result<bool>>;
 
 public sealed class ReconcilePaymentSessionCommandHandler : IRequestHandler<ReconcilePaymentSessionCommand, Result<bool>>
@@ -18,7 +17,7 @@ public sealed class ReconcilePaymentSessionCommandHandler : IRequestHandler<Reco
     private readonly IPublisher _publisher;
 
     public ReconcilePaymentSessionCommandHandler(
-        IPaymentSessionRepository sessionRepository, 
+        IPaymentSessionRepository sessionRepository,
         IStudentBillingRepository billingRepository,
         IPublisher publisher)
     {
@@ -29,34 +28,28 @@ public sealed class ReconcilePaymentSessionCommandHandler : IRequestHandler<Reco
 
     public async Task<Result<bool>> Handle(ReconcilePaymentSessionCommand request, CancellationToken cancellationToken)
     {
-        // 1. Retrieve the active Payment Session
         var session = await _sessionRepository.GetBySessionIdAsync(request.SessionId, cancellationToken);
-        if (session == null) 
+        if (session == null)
             return Result<bool>.Failure(new Error("Finance.SessionNotFound", "Payment session not found."));
 
-        // 2. Reconcile the Session (marks it as Paid)
         var reconcileResult = session.Reconcile(request.CashierId, request.Remarks);
-        if (reconcileResult.IsFailure) 
+        if (reconcileResult.IsFailure)
             return reconcileResult;
 
-        // 3. Retrieve the associated Student Billing Invoice
+        string manualReference = $"MANUAL-REC-{request.CashierId}-{DateTime.UtcNow.Ticks}";
+
         if (Guid.TryParse(session.InvoiceId, out Guid billingId))
         {
             var billing = await _billingRepository.GetByIdAsync(billingId, cancellationToken);
             if (billing != null)
             {
-                // 4. Record the payment against the tuition invoice
-                billing.RecordPayment(session.Amount);
+                billing.RecordPayment(session.Amount, manualReference);
                 await _billingRepository.UpdateAsync(billing, cancellationToken);
             }
         }
 
-        // 5. Persist the session changes
         await _sessionRepository.SaveChangesAsync(cancellationToken);
-        
-        string manualReference = $"MANUAL-REC-{request.CashierId}-{DateTime.UtcNow.Ticks}";
 
-        // 6. Publish integration event to advance student admissions/fees workflow if applicable
         if (!string.IsNullOrWhiteSpace(session.ApplicantId))
         {
             var integrationEvent = new PaymentVerifiedIntegrationEvent(

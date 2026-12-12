@@ -46,7 +46,7 @@ public sealed class StudentBilling : AggregateRoot<Guid>
     {
         if (Status == "Cleared") return Result<bool>.Failure(new Error("Finance.AlreadyCleared", "Cannot apply scholarship to a cleared ledger."));
         if (deduction > TotalAmount - PaidAmount) return Result<bool>.Failure(new Error("Finance.InvalidDeduction", "Scholarship deduction exceeds remaining balance."));
-        
+
         TotalAmount -= deduction;
         Description += $" | Grant Applied: {grantType}";
         return Result<bool>.Success(true);
@@ -55,7 +55,7 @@ public sealed class StudentBilling : AggregateRoot<Guid>
     public Result<bool> ProcessPayment(decimal amount)
     {
         if (amount <= 0) return Result<bool>.Failure(new Error("Finance.InvalidPayment", "Payment amount must be greater than zero."));
-        
+
         PaidAmount += amount;
         if (PaidAmount >= TotalAmount)
         {
@@ -68,10 +68,20 @@ public sealed class StudentBilling : AggregateRoot<Guid>
         return Result<bool>.Success(true);
     }
 
-    public Result<bool> RecordPayment(decimal amount)
+    public Result<bool> RecordPayment(decimal amount, string? paymentReference = null)
     {
+        if (!string.IsNullOrWhiteSpace(paymentReference))
+        {
+            var refMarker = $"[REF:{paymentReference}]";
+            if (Description.Contains(refMarker, StringComparison.Ordinal))
+            {
+                return Result<bool>.Success(true);
+            }
+            Description += $" | {refMarker}";
+        }
+
         PaidAmount += amount;
-        
+
         if (PaidAmount >= TotalAmount)
         {
             Status = "PAID";
@@ -87,15 +97,12 @@ public sealed class StudentBilling : AggregateRoot<Guid>
     public Result<bool> AdjustTuition(decimal adjustmentAmount, string reason)
     {
         TotalAmount += adjustmentAmount;
-        
-        // Append the reason to the description for the audit trail
         Description += $" | Adjustment: {reason}";
-        
-        // Dynamically recalculate the ledger status based on the new total
-        if (TotalAmount <= 0) 
+
+        if (TotalAmount <= 0)
         {
             TotalAmount = 0;
-            Status = "PAID"; // Fully refunded or zero balance
+            Status = "PAID";
         }
         else if (PaidAmount >= TotalAmount)
         {
@@ -105,7 +112,7 @@ public sealed class StudentBilling : AggregateRoot<Guid>
         {
             Status = "PARTIAL";
         }
-        else 
+        else
         {
             Status = "UNPAID";
         }
@@ -122,8 +129,9 @@ public sealed class StudentBilling : AggregateRoot<Guid>
 
     public Result<bool> ClearForEnrollment()
     {
+        if (PaidAmount < TotalAmount)
+            return Result<bool>.Failure(new Error("Finance.BalanceRemaining", "Cannot grant enrollment clearance. Ledger has outstanding debt."));
         Status = "Cleared";
         return Result<bool>.Success(true);
     }
 }
-

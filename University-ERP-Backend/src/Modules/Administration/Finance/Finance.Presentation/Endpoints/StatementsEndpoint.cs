@@ -45,44 +45,34 @@ public sealed class StatementsEndpoint : ControllerBase
 
     [HttpGet("{studentId}")]
     [ProducesResponseType(typeof(StatementOfAccountDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetStatementDetail([FromRoute] string studentId, CancellationToken cancellationToken)
     {
-        Guid parsedId = Guid.TryParse(studentId, out var parsed) ? parsed : Guid.Empty;
-        var billing = await _studentBillingRepository.GetByStudentIdAsync(parsedId, cancellationToken);
-
-        if (billing == null)
+        if (!Guid.TryParse(studentId, out var parsedId) || parsedId == Guid.Empty)
         {
-            var all = await _studentBillingRepository.GetAllAsync(cancellationToken);
-            billing = all.FirstOrDefault();
+            return BadRequest(new { code = "Finance.InvalidStudentId", message = "A valid student identifier is required." });
         }
 
-        var studentSummary = billing != null
-            ? new StudentAccountSummaryDto(
-                StudentId: billing.StudentId.ToString(),
-                StudentNumber: $"2026-{billing.StudentId.ToString()[..5].ToUpper()}",
-                StudentName: $"Student {billing.StudentId.ToString()[..8]}",
-                Program: billing.Description,
-                YearLevel: 2,
-                TotalAssessed: billing.TotalAmount,
-                TotalDiscount: 0m,
-                TotalPaid: billing.PaidAmount,
-                CurrentBalance: Math.Max(0m, billing.TotalAmount - billing.PaidAmount),
-                ClearanceStatus: (billing.Status == "Cleared" || billing.PaidAmount >= billing.TotalAmount) ? "CLEARED" : "HOLD",
-                LastPaymentDate: billing.IssuedOnUtc.ToString("yyyy-MM-dd")
-            )
-            : new StudentAccountSummaryDto(
-                StudentId: studentId,
-                StudentNumber: "2026-STU",
-                StudentName: "Enrolled Student",
-                Program: "Degree Program",
-                YearLevel: 1,
-                TotalAssessed: 0m,
-                TotalDiscount: 0m,
-                TotalPaid: 0m,
-                CurrentBalance: 0m,
-                ClearanceStatus: "CLEARED",
-                LastPaymentDate: DateTime.UtcNow.ToString("yyyy-MM-dd")
-            );
+        var billing = await _studentBillingRepository.GetByStudentIdAsync(parsedId, cancellationToken);
+        if (billing == null)
+        {
+            return NotFound(new { code = "Finance.StatementNotFound", message = "No billing statement found for the specified student." });
+        }
+
+        var studentSummary = new StudentAccountSummaryDto(
+            StudentId: billing.StudentId.ToString(),
+            StudentNumber: $"2026-{billing.StudentId.ToString()[..5].ToUpper()}",
+            StudentName: $"Student {billing.StudentId.ToString()[..8]}",
+            Program: billing.Description,
+            YearLevel: 2,
+            TotalAssessed: billing.TotalAmount,
+            TotalDiscount: 0m,
+            TotalPaid: billing.PaidAmount,
+            CurrentBalance: Math.Max(0m, billing.TotalAmount - billing.PaidAmount),
+            ClearanceStatus: (billing.Status == "Cleared" || billing.PaidAmount >= billing.TotalAmount) ? "CLEARED" : "HOLD",
+            LastPaymentDate: billing.IssuedOnUtc.ToString("yyyy-MM-dd")
+        );
 
         var totalAssessed = studentSummary.TotalAssessed;
         var totalPaid = studentSummary.TotalPaid;
@@ -107,18 +97,29 @@ public sealed class StatementsEndpoint : ControllerBase
 
     [HttpPost("{studentId}/adjustments")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PostAdjustment([FromRoute] string studentId, [FromBody] PostAdjustmentRequest request, CancellationToken cancellationToken)
     {
-        if (Guid.TryParse(studentId, out var parsedId))
+        if (!Guid.TryParse(studentId, out var parsedId) || parsedId == Guid.Empty)
         {
-            var billing = await _studentBillingRepository.GetByStudentIdAsync(parsedId, cancellationToken);
-            if (billing != null)
-            {
-                var adj = request.Type == "DEBIT" ? request.Amount : -request.Amount;
-                billing.AdjustTuition(adj, request.Reason);
-                await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
-            }
+            return BadRequest(new { code = "Finance.InvalidStudentId", message = "A valid student identifier is required." });
         }
+
+        if (request.Amount <= 0m)
+        {
+            return BadRequest(new { code = "Finance.InvalidAmount", message = "Adjustment amount must be greater than zero." });
+        }
+
+        var billing = await _studentBillingRepository.GetByStudentIdAsync(parsedId, cancellationToken);
+        if (billing == null)
+        {
+            return NotFound(new { code = "Finance.StatementNotFound", message = "No billing record found for the specified student." });
+        }
+
+        var adj = string.Equals(request.Type, "DEBIT", StringComparison.OrdinalIgnoreCase) ? request.Amount : -request.Amount;
+        billing.AdjustTuition(adj, request.Reason);
+        await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
 
         return Ok(new { success = true });
     }
@@ -164,4 +165,3 @@ public sealed record StatementOfAccountDetailDto(
 );
 
 public sealed record PostAdjustmentRequest(decimal Amount, string Reason, string Type);
-

@@ -313,11 +313,16 @@ public sealed class EnrollmentFinanceEndpoint : ControllerBase
             : GenerateDeterministicGuid(applicantId);
 
         var billing = await _studentBillingRepository.GetByStudentIdAsync(studentId, cancellationToken);
-        if (billing != null)
+        if (billing == null)
         {
-            billing.ClearForEnrollment();
-            await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
+            return NotFound(new { code = "Finance.NotFound", message = "No billing ledger found for applicant." });
         }
+        var clearResult = billing.ClearForEnrollment();
+        if (clearResult.IsFailure)
+        {
+            return BadRequest(new { code = clearResult.Error.Code, message = clearResult.Error.Description });
+        }
+        await _studentBillingRepository.UpdateAsync(billing, cancellationToken);
         return Ok(new { success = true, applicantId, clearanceStatus = "CLEARED" });
     }
 

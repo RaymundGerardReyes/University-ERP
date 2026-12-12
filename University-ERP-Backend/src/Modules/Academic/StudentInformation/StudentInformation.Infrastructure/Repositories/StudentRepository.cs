@@ -1,4 +1,3 @@
-// Example: src/Modules/Academic/StudentInformation/StudentInformation.Infrastructure/Repositories/StudentRepository.cs
 namespace StudentInformation.Infrastructure.Repositories;
 
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +15,6 @@ internal sealed class StudentRepository : IStudentRepository
 {
     private readonly StudentInformationDbContext _dbContext;
 
-    // Inject the isolated DbContext
     public StudentRepository(StudentInformationDbContext dbContext)
     {
         _dbContext = dbContext;
@@ -38,9 +36,14 @@ internal sealed class StudentRepository : IStudentRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<System.Collections.Generic.IReadOnlyList<FacultyAdvisee>> GetAdviseesByFacultyIdAsync(Guid facultyId, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(Student student, CancellationToken cancellationToken = default)
     {
-        // Execute the query against the "advising" schema
+        _dbContext.Students.Update(student);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<FacultyAdvisee>> GetAdviseesByFacultyIdAsync(Guid facultyId, CancellationToken cancellationToken = default)
+    {
         return await _dbContext.FacultyAdvisees
             .AsNoTracking()
             .Where(a => a.FacultyId == facultyId)

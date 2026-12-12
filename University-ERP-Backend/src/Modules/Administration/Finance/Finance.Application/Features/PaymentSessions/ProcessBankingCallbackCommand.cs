@@ -9,8 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 public sealed record ProcessBankingCallbackCommand(
-    string SessionId, 
-    string BankReference, 
+    string SessionId,
+    string BankReference,
     string BankStatus,
     decimal AmountPaid) : IRequest<Result<bool>>;
 
@@ -21,7 +21,7 @@ public sealed class ProcessBankingCallbackCommandHandler : IRequestHandler<Proce
     private readonly IPublisher _publisher;
 
     public ProcessBankingCallbackCommandHandler(
-        IPaymentSessionRepository sessionRepository, 
+        IPaymentSessionRepository sessionRepository,
         IStudentBillingRepository billingRepository,
         IPublisher publisher)
     {
@@ -37,7 +37,7 @@ public sealed class ProcessBankingCallbackCommandHandler : IRequestHandler<Proce
         if (session == null)
             return Result<bool>.Failure(new Error("PaymentSession.NotFound", "Session not found."));
 
-        if (!string.Equals(request.BankStatus, "SUCCESS", StringComparison.OrdinalIgnoreCase) && 
+        if (!string.Equals(request.BankStatus, "SUCCESS", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(request.BankStatus, "PAID", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(request.BankStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase))
         {
@@ -52,17 +52,15 @@ public sealed class ProcessBankingCallbackCommandHandler : IRequestHandler<Proce
         }
 
         var confirmResult = session.ConfirmPayment(request.BankReference);
-        
+
         if (confirmResult.IsFailure)
         {
-            // If already paid (duplicate callback), we return success to ack the webhook idempotently
             if (confirmResult.Error.Code == "PaymentSession.DuplicateConfirmation" || confirmResult.Error.Code == "PaymentSession.AlreadyPaid")
                 return Result<bool>.Success(true);
-                
+
             return confirmResult;
         }
 
-        // Update associated StudentBilling / Tuition Invoice
         Guid applicantGuid = Guid.TryParse(session.ApplicantId, out var parsedGuid)
             ? parsedGuid
             : Guid.Empty;
@@ -84,13 +82,12 @@ public sealed class ProcessBankingCallbackCommandHandler : IRequestHandler<Proce
 
         if (billing != null)
         {
-            billing.RecordPayment(session.Amount);
+            billing.RecordPayment(session.Amount, session.SessionId);
             await _billingRepository.UpdateAsync(billing, cancellationToken);
         }
 
         await _sessionRepository.SaveChangesAsync(cancellationToken);
 
-        // Publish event to inform Admissions/Registrar that payment was verified
         await _publisher.Publish(new PaymentVerifiedIntegrationEvent(
             Guid.NewGuid(),
             DateTime.UtcNow,

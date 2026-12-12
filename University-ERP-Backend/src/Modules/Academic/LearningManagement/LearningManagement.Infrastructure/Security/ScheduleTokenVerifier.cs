@@ -10,57 +10,83 @@ namespace LearningManagement.Infrastructure.Security;
 /// Verifies HMAC-SHA256 tokens issued by the Avalonia client's ScheduleTokenVerifier
 /// to confirm the submission occurred within the authorized AvailabilityWindow.
 /// </summary>
-internal sealed class ScheduleTokenVerifier : IScheduleTokenVerifier
+public sealed class ScheduleTokenVerifier : IScheduleTokenVerifier
 {
+    private static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan MaxOfflineWindow = TimeSpan.FromDays(30);
     private readonly byte[] _secretKey;
 
-    // The primary constructor accepting the string secret from Dependency Injection
     public ScheduleTokenVerifier(string secretKey)
     {
         if (string.IsNullOrWhiteSpace(secretKey))
         {
             throw new ArgumentException("Schedule token secret key cannot be null or empty.", nameof(secretKey));
         }
-        
+
         _secretKey = Encoding.UTF8.GetBytes(secretKey);
     }
 
     /// <summary>
-    /// Implements the exact signature required by IScheduleTokenVerifier.
-    /// VerifyScheduleToken(string token, Guid studentId, Guid assessmentId)
+    /// Computes the canonical HMAC-SHA256 schedule token for (assessmentId, studentId).
     /// </summary>
-    public bool VerifyScheduleToken(string token, Guid studentId, Guid assessmentId)
+    public string ComputeScheduleToken(Guid assessmentId, Guid studentId)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        var payload = $"Assessment:{assessmentId}:Student:{studentId}";
+        return ComputeHmac(payload);
+    }
+
+    /// <summary>
+    /// Implements exact parameter order of IScheduleTokenVerifier:
+    /// VerifyScheduleToken(string token, Guid assessmentId, Guid studentId).
+    /// </summary>
+    public bool VerifyScheduleToken(string token, Guid assessmentId, Guid studentId)
+    {
+        if (string.IsNullOrWhiteSpace(token) || assessmentId == Guid.Empty || studentId == Guid.Empty)
         {
             return false;
         }
 
         try
         {
-            // Reconstruct the expected payload using the Guid parameters
-            // Example formatting: "Assessment:{assessmentId}:Student:{studentId}"
-            var payload = $"Assessment:{assessmentId}:Student:{studentId}";
-            var expectedToken = ComputeHmac(payload);
-
-            // Use FixedTimeEquals to prevent timing attacks
+            var expectedToken = ComputeScheduleToken(assessmentId, studentId);
             return CryptographicOperations.FixedTimeEquals(
                 Convert.FromBase64String(token),
                 Convert.FromBase64String(expectedToken));
         }
         catch
         {
-            // Return false if Base64 conversion or hashing fails
             return false;
         }
     }
 
-    public bool VerifyOfflineSessionSignature(string token, DateTime sessionDate)
+    /// <summary>
+    /// Validates offline outbox submission metadata against clock spoofing and stale replay.
+    /// </summary>
+    public bool VerifyOfflineSessionSignature(string outboxId, DateTime submittedAtUtc)
     {
-        // TODO: Add your actual cryptographic or token verification logic here
-        throw new NotImplementedException("Token verification logic needs to be implemented.");
+        if (string.IsNullOrWhiteSpace(outboxId) || submittedAtUtc == default)
+        {
+            return false;
+        }
+
+        var utcTime = submittedAtUtc.Kind == DateTimeKind.Utc
+            ? submittedAtUtc
+            : submittedAtUtc.ToUniversalTime();
+
+        var now = DateTime.UtcNow;
+        if (utcTime > now.Add(MaxFutureClockSkew))
+        {
+            return false;
+        }
+
+        if (utcTime < now.Subtract(MaxOfflineWindow))
+        {
+            return false;
+        }
+
+        return true;
     }
-    
+
     private string ComputeHmac(string payload)
     {
         using var hmac = new HMACSHA256(_secretKey);

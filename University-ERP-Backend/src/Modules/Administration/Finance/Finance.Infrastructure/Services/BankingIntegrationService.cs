@@ -44,7 +44,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
             // API key should be used for B2B/backend calls if not a JWT user token.
             // Wait, transfers/internal might require JWT token, but we can pass BFF key
             requestMessage.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
 
             requestMessage.Content = JsonContent.Create(requestBody);
 
@@ -96,7 +96,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
             using var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/v1/gateway/checkout/sessions");
             // The Java Banking API uses X-API-Key for the merchant gateway
             requestMessage.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
             
             string safeBankKey = GenerateDeterministicKey(idempotencyKey ?? sessionId);
             requestMessage.Headers.TryAddWithoutValidation("Idempotency-Key", safeBankKey);
@@ -200,7 +200,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
 
             using var intentRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/gateway/payments/intents");
             intentRequest.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            intentRequest.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            intentRequest.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
             intentRequest.Headers.TryAddWithoutValidation("Idempotency-Key", GenerateDeterministicKey(sessionId + "_qr_intent"));
             intentRequest.Content = JsonContent.Create(intentPayload);
 
@@ -222,7 +222,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
             // 2. Generate QR for the Intent
             using var qrRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/gateway/payment-intents/{intentId}/qr");
             qrRequest.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            qrRequest.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            qrRequest.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
 
             var qrResponse = await _httpClient.SendAsync(qrRequest, cancellationToken);
             if (!qrResponse.IsSuccessStatusCode)
@@ -260,7 +260,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
         {
             using var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/v1/transactions/deposit");
             requestMessage.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
             
             requestMessage.Content = JsonContent.Create(requestBody);
             
@@ -300,7 +300,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
         {
             using var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/v1/transfers/internal");
             requestMessage.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
             
             requestMessage.Content = JsonContent.Create(requestBody);
             
@@ -330,7 +330,7 @@ public sealed class BankingIntegrationService : IPaymentGatewayService
         {
             using var requestMessage = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/statements/account/{_options.SourceAccountId}");
             requestMessage.Headers.TryAddWithoutValidation("X-API-Key", _options.SecretKey);
-            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", "WQhQECsf4nIhiZ3H+CQRIaOIOnxbgBmbA9sRHpaKlaM=");
+            requestMessage.Headers.TryAddWithoutValidation("X-Internal-BFF-Key", _options.InternalBffKey);
             
             var response = await _httpClient.SendAsync(requestMessage, cancellationToken);
             

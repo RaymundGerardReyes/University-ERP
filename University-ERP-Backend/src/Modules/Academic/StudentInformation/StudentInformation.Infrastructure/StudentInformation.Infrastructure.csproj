@@ -21,4 +21,7 @@
     <Compile Include="..\..\..\..\..\..\ops\db-migrations\StudentInformation\**\*.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="StudentInformation.Tests" />
+  </ItemGroup>
 </Project>

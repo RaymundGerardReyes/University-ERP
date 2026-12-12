@@ -34,16 +34,15 @@ public sealed class PaymentWebhookEndpoint : ControllerBase
         using var reader = new StreamReader(Request.Body);
         var rawBody = await reader.ReadToEndAsync(cancellationToken);
 
-        // Accept standard Bank headers
         Request.Headers.TryGetValue("X-Bank-Signature", out var bankSignatureHeader);
         Request.Headers.TryGetValue("X-Bank-Timestamp", out var bankTimestampHeader);
 
         string signatureString = bankSignatureHeader.ToString();
         string timestampString = bankTimestampHeader.ToString();
 
-        if (string.IsNullOrEmpty(signatureString))
+        if (string.IsNullOrWhiteSpace(signatureString))
         {
-            return BadRequest(new { error = "Missing signature header." });
+            return Unauthorized(new { error = "Missing signature header." });
         }
 
         if (!VerifyNovaBankSignature(timestampString, rawBody, signatureString, _options.WebhookSecret))
@@ -55,18 +54,17 @@ public sealed class PaymentWebhookEndpoint : ControllerBase
         {
             using var document = JsonDocument.Parse(rawBody);
             var root = document.RootElement;
-            
-            // Extract event type resiliently
+
             string eventType = string.Empty;
             if (root.TryGetProperty("eventType", out var etProp)) eventType = etProp.GetString() ?? string.Empty;
             else if (root.TryGetProperty("data", out var data) && data.TryGetProperty("attributes", out var attr) && attr.TryGetProperty("type", out var typeProp)) eventType = typeProp.GetString() ?? string.Empty;
-            
+
             string? referenceNumber = ExtractReferenceNumber(root);
             if (!string.IsNullOrEmpty(referenceNumber))
             {
-                bool isSuccess = eventType == "PAYMENT_COMPLETED" || 
-                                 eventType == "payment_intent.succeeded" || 
-                                 eventType == "checkout_session.payment.paid" || 
+                bool isSuccess = eventType == "PAYMENT_COMPLETED" ||
+                                 eventType == "payment_intent.succeeded" ||
+                                 eventType == "checkout_session.payment.paid" ||
                                  eventType == "payment.completed" ||
                                  eventType == "TRANSFER_COMPLETED";
 
@@ -76,9 +74,9 @@ public sealed class PaymentWebhookEndpoint : ControllerBase
                                 eventType == "payment.failed";
 
                 string bankStatus = isSuccess ? "SUCCESS" : (isFailed ? "FAILED" : "PENDING");
-                
+
                 decimal amount = 0m;
-                if (root.TryGetProperty("amount", out var amtProp)) 
+                if (root.TryGetProperty("amount", out var amtProp))
                 {
                     amount = amtProp.GetDecimal();
                 }
@@ -89,58 +87,60 @@ public sealed class PaymentWebhookEndpoint : ControllerBase
 
                 var command = new ProcessBankingCallbackCommand(referenceNumber, referenceNumber, bankStatus, amount);
                 var result = await _sender.Send(command, cancellationToken);
-                
+
                 if (result.IsFailure)
                 {
                     if (result.Error.Code == "PaymentSession.AlreadyPaid")
                         return Ok(new { received = true, status = "already_processed" });
-                        
+
                     return BadRequest(new { error = result.Error.Description });
                 }
             }
-            
+
             return Ok(new { received = true });
         }
-        catch (Exception ex)
+        catch (JsonException)
         {
-            return BadRequest(new { error = "Failed to process webhook.", details = ex.Message });
+            return BadRequest(new { error = "Malformed webhook JSON payload." });
+        }
+        catch (Exception)
+        {
+            return BadRequest(new { error = "Failed to process webhook." });
         }
     }
 
-    private string? ExtractReferenceNumber(JsonElement root)
+    private static string? ExtractReferenceNumber(JsonElement root)
     {
         if (root.TryGetProperty("transactionReference", out var trProp)) return trProp.GetString();
         if (root.TryGetProperty("merchantReference", out var mrProp)) return mrProp.GetString();
-        
-        // Deep traversal fallback for wrapped attributes
-        if (root.TryGetProperty("data", out var data) && 
-            data.TryGetProperty("attributes", out var attr) && 
-            attr.TryGetProperty("data", out var innerData) && 
-            innerData.TryGetProperty("attributes", out var innerAttr) && 
+
+        if (root.TryGetProperty("data", out var data) &&
+            data.TryGetProperty("attributes", out var attr) &&
+            attr.TryGetProperty("data", out var innerData) &&
+            innerData.TryGetProperty("attributes", out var innerAttr) &&
             innerAttr.TryGetProperty("reference_number", out var refNum))
         {
             return refNum.GetString();
         }
-        
+
         return null;
     }
 
-
-    private bool VerifyNovaBankSignature(string timestamp, string rawBody, string providedSignature, string secret)
+    internal static bool VerifyNovaBankSignature(string timestamp, string rawBody, string providedSignature, string? secret)
     {
-        // Mock fallback for local dev when secrets aren't set
-        if (secret == "whsec_mocked") return true;
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(providedSignature))
+            return false;
 
         var signedPayload = string.IsNullOrEmpty(timestamp) ? rawBody : $"{timestamp}.{rawBody}";
-        
+
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(signedPayload));
-        
-        // Check both Base64 (NovaBank style) and Hex (PayMongo style)
+
         var calculatedBase64 = Convert.ToBase64String(hash);
         var calculatedHex = Convert.ToHexString(hash).ToLowerInvariant();
+        var providedBytes = Encoding.UTF8.GetBytes(providedSignature);
 
-        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(calculatedBase64), Encoding.UTF8.GetBytes(providedSignature)) ||
-               CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(calculatedHex), Encoding.UTF8.GetBytes(providedSignature));
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(calculatedBase64), providedBytes) ||
+               CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(calculatedHex), providedBytes);
     }
 }

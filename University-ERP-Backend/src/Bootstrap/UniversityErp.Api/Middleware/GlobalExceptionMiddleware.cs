@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Text.Json;
@@ -35,12 +37,13 @@ public class GlobalExceptionMiddleware
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
-        var result = JsonSerializer.Serialize(new
-        {
-            error = "An unexpected error occurred.",
-            details = exception.Message
-        });
+        var env = context.RequestServices?.GetService<IHostEnvironment>();
+        bool exposeDetails = env is null || env.IsDevelopment() || env.IsEnvironment("Testing");
 
-        return context.Response.WriteAsync(result);
+        var payload = exposeDetails
+            ? (object)new { error = "An unexpected error occurred.", details = exception.Message }
+            : new { error = "An unexpected error occurred." };
+
+        return context.Response.WriteAsync(JsonSerializer.Serialize(payload));
     }
 }
