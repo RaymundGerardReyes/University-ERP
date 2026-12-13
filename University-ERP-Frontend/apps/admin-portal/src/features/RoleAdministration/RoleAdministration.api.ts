@@ -1,7 +1,7 @@
 import { apiClient } from '@university-erp/api-clients';
 
 // The IdentityAccess bounded context handles role administration
-const BASE_URL = '/platform/identity/roles';
+const BASE_URL = '/platform/identity/admin/roles';
 
 export interface SecurityRole {
     id: string;

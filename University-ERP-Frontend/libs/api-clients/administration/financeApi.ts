@@ -1,4 +1,4 @@
-import { GeneratePayslipPayload, GeneratePayslipResponse, IssueInvoicePayload, IssueInvoiceResponse } from '@university-erp/domain-viewmodels';
+import { GeneratePayslipPayload, GeneratePayslipResponse, InvoiceDto, IssueInvoicePayload, IssueInvoiceResponse } from '@university-erp/domain-viewmodels';
 import { apiClient } from '../apiClient';
 
 export interface CreatePaymentSessionRequest {
@@ -67,9 +67,9 @@ export const financeApi = {
     return response.data;
   },
 
-  getInvoices: async (): Promise<any[]> => {
+  getInvoices: async (): Promise<InvoiceDto[]> => {
     try {
-      const response = await apiClient.get('/finance/invoices');
+      const response = await apiClient.get<InvoiceDto[]>('/finance/invoices');
       return response.data;
     } catch (error) {
       console.error('Failed to fetch invoices', error);

@@ -5,7 +5,6 @@ export const onboardNewEmployee = async (payload: OnboardEmployeePayload) => {
     return hrApi.onboardEmployee(payload);
 };
 
-// Replace mock fetch with live hrApi call
 export const fetchActiveEmployees = async () => {
-    return (hrApi as any).getActiveEmployees?.() ?? [];
+    return hrApi.getEmployees();
 };

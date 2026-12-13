@@ -36,9 +36,20 @@ export const AppShell = () => {
     { label: 'Integration Management', path: '/integration', section: 'Platform Operations' },
     { label: 'System Administration', path: '/system', section: 'Platform Operations' },
     { label: 'Audit & Compliance', path: '/audit', section: 'Platform Operations' },
+
+    { label: 'Employee Management', path: '/employees', section: 'Campus Operations' },
+    { label: 'Asset Registry', path: '/assets', section: 'Campus Operations' },
+    { label: 'Facility Booking', path: '/facility', section: 'Campus Operations' },
+    { label: 'Stock Management', path: '/stock', section: 'Campus Operations' },
+    { label: 'Purchase Orders', path: '/purchase-orders', section: 'Campus Operations' },
+    { label: 'Fleet Management', path: '/fleet', section: 'Campus Operations' },
+    { label: 'Canteen Orders', path: '/canteen', section: 'Campus Operations' },
+
+    { label: 'Admissions Processing', path: '/admissions-processing', section: 'Academic Governance' },
+    { label: 'Registrar Workspace', path: '/registrar-workspace', section: 'Academic Governance' },
   ];
 
-  const sections = ['Overview', 'Access Control', 'Master Data', 'Platform Operations'];
+  const sections = ['Overview', 'Access Control', 'Master Data', 'Platform Operations', 'Campus Operations', 'Academic Governance'];
 
   return (
     <div className="app-layout">
