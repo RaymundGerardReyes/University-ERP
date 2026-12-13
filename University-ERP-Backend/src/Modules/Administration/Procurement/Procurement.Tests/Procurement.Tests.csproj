@@ -11,11 +11,13 @@
     <PackageReference Include="NSubstitute" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.0" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="3.10.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.10" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Procurement.Application/Procurement.Application.csproj" />
     <ProjectReference Include="../Procurement.Domain/Procurement.Domain.csproj" />
     <ProjectReference Include="../Procurement.Infrastructure/Procurement.Infrastructure.csproj" />
+    <ProjectReference Include="../Procurement.Presentation/Procurement.Presentation.csproj" />
   </ItemGroup>
 </Project>

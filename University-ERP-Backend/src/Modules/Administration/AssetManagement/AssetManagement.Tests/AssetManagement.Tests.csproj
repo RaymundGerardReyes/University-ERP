@@ -11,11 +11,13 @@
     <PackageReference Include="NSubstitute" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.0" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="3.10.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.10" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AssetManagement.Application/AssetManagement.Application.csproj" />
     <ProjectReference Include="../AssetManagement.Domain/AssetManagement.Domain.csproj" />
     <ProjectReference Include="../AssetManagement.Infrastructure/AssetManagement.Infrastructure.csproj" />
+    <ProjectReference Include="../AssetManagement.Presentation/AssetManagement.Presentation.csproj" />
   </ItemGroup>
 </Project>

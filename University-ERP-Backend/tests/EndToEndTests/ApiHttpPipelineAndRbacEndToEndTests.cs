@@ -19,8 +19,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Payroll.Infrastructure.Persistence;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -48,6 +52,15 @@ public sealed class UniversityErpApiFactory : WebApplicationFactory<Program>
                 ["PaymentGateway:WebhookSecret"] = "e2e_webhook_secret_key_2026",
                 ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Port=5432;Database=erp_e2e_test;Username=postgres;Password=postgres"
             });
+        });
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll(typeof(IDbContextOptionsConfiguration<PayrollDbContext>));
+            services.RemoveAll(typeof(DbContextOptions<PayrollDbContext>));
+            services.RemoveAll(typeof(PayrollDbContext));
+            services.AddDbContext<PayrollDbContext>(options =>
+                options.UseInMemoryDatabase("UniversityErp_E2E_Payroll"));
         });
     }
 

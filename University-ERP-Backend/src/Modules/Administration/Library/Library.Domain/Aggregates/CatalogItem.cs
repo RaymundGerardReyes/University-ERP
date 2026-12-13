@@ -30,11 +30,16 @@ public sealed class CatalogItem : AggregateRoot<Guid>
             return Result<CatalogItem>.Failure(new Error("Library.InvalidTitle", "Title is required."));
         }
 
-        return Result<CatalogItem>.Success(new CatalogItem(Guid.NewGuid(), title, author, isbn, itemType));
+        return Result<CatalogItem>.Success(new CatalogItem(Guid.NewGuid(), title.Trim(), author.Trim(), isbn.Trim(), itemType.Trim()));
     }
 
     public Result<bool> Checkout(Guid borrowerId)
     {
+        if (borrowerId == Guid.Empty)
+        {
+            return Result<bool>.Failure(new Error("Library.InvalidBorrower", "Borrower ID is required."));
+        }
+
         if (!IsAvailable)
         {
             return Result<bool>.Failure(new Error("Library.ItemNotAvailable", "Item is already checked out."));
@@ -42,6 +47,18 @@ public sealed class CatalogItem : AggregateRoot<Guid>
 
         IsAvailable = false;
         CurrentBorrowerId = borrowerId;
+        return Result<bool>.Success(true);
+    }
+
+    public Result<bool> Return()
+    {
+        if (IsAvailable)
+        {
+            return Result<bool>.Failure(new Error("Library.AlreadyAvailable", "Item is already returned and available."));
+        }
+
+        IsAvailable = true;
+        CurrentBorrowerId = null;
         return Result<bool>.Success(true);
     }
 }
