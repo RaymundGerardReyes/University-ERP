@@ -1,91 +1,85 @@
 namespace Finance.Presentation.Endpoints;
 
+using Finance.Application.Features.Budgets;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 [ApiController]
 [Route("api/v1/finance/budgets")]
 public sealed class BudgetsEndpoint : ControllerBase
 {
-    private static readonly List<DepartmentBudgetDto> Budgets = new()
-    {
-        new DepartmentBudgetDto(
-            "BDG-001",
-            "CS-DEPT",
-            "Computer Science & Information Technology",
-            "FY2026-2027",
-            5000000m,
-            0m,
-            5000000m,
-            "ON_TRACK",
-            new List<BudgetLineItemDto>
-            {
-                new("li-1", "Personnel Services (Faculty Honoraria)", 3000000m, 0m, 3000000m),
-                new("li-2", "Computer Lab Software Licenses & Cloud", 1200000m, 0m, 1200000m),
-                new("li-3", "Hardware Upgrades & Maintenance", 800000m, 0m, 800000m)
-            }
-        ),
-        new DepartmentBudgetDto(
-            "BDG-002",
-            "ENG-DEPT",
-            "College of Engineering & Architecture",
-            "FY2026-2027",
-            6000000m,
-            0m,
-            6000000m,
-            "ON_TRACK",
-            new List<BudgetLineItemDto>
-            {
-                new("li-4", "Heavy Machinery Lab Maintenance", 3000000m, 0m, 3000000m),
-                new("li-5", "Faculty Research Grants & Travel", 1800000m, 0m, 1800000m),
-                new("li-6", "Student Capstone Fabrication Consumables", 1200000m, 0m, 1200000m)
-            }
-        )
-    };
+    private readonly ISender _sender;
+
+    public BudgetsEndpoint(ISender sender) => _sender = sender;
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<DepartmentBudgetDto>), StatusCodes.Status200OK)]
-    public IActionResult GetAllBudgets([FromQuery] string? fiscalYear)
+    public async Task<IActionResult> GetAllBudgets([FromQuery] string? fiscalYear, CancellationToken cancellationToken)
     {
-        var year = string.IsNullOrWhiteSpace(fiscalYear) ? "FY2026-2027" : fiscalYear;
-        return Ok(Budgets.FindAll(b => b.FiscalYear.Equals(year, StringComparison.OrdinalIgnoreCase)));
+        var result = await _sender.Send(new GetBudgetsQuery(fiscalYear), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
+
+        return Ok(result.Value.Select(MapDto).ToList());
     }
 
     [HttpGet("summary")]
     [ProducesResponseType(typeof(BudgetSummaryDto), StatusCodes.Status200OK)]
-    public IActionResult GetBudgetSummary([FromQuery] string? fiscalYear)
+    public async Task<IActionResult> GetBudgetSummary([FromQuery] string? fiscalYear, CancellationToken cancellationToken)
     {
-        var year = string.IsNullOrWhiteSpace(fiscalYear) ? "FY2026-2027" : fiscalYear;
-        var relevant = Budgets.FindAll(b => b.FiscalYear.Equals(year, StringComparison.OrdinalIgnoreCase));
-        
-        decimal totalAllocated = relevant.Sum(b => b.AllocatedAmount);
-        decimal totalSpent = relevant.Sum(b => b.SpentAmount);
+        var result = await _sender.Send(new GetBudgetSummaryQuery(fiscalYear), cancellationToken);
+        if (result.IsFailure)
+        {
+            return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
 
-        return Ok(new BudgetSummaryDto(year, totalAllocated, totalSpent, totalAllocated - totalSpent));
+        return Ok(new BudgetSummaryDto(
+            result.Value.FiscalYear,
+            result.Value.TotalAllocated,
+            result.Value.TotalSpent,
+            result.Value.TotalRemaining));
     }
 
     [HttpPost]
     [ProducesResponseType(typeof(DepartmentBudgetDto), StatusCodes.Status201Created)]
-    public IActionResult CreateBudget([FromBody] CreateBudgetRequest request)
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateBudget([FromBody] CreateBudgetRequest request, CancellationToken cancellationToken)
     {
-        var newBudget = new DepartmentBudgetDto(
-            $"BDG-00{Budgets.Count + 1}",
+        var command = new CreateBudgetCommand(
             request.DepartmentCode,
             request.DepartmentName,
             request.FiscalYear,
-            request.AllocatedAmount,
-            0m,
-            request.AllocatedAmount,
-            "ON_TRACK",
-            new List<BudgetLineItemDto>()
-        );
+            request.AllocatedAmount);
 
-        Budgets.Add(newBudget);
-        return Created($"/api/v1/finance/budgets/{newBudget.BudgetId}", newBudget);
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
+
+        var dto = MapDto(result.Value);
+        return Created($"/api/v1/finance/budgets/{dto.BudgetId}", dto);
     }
+
+    private static DepartmentBudgetDto MapDto(Finance.Application.Features.Budgets.DepartmentBudgetDto b) =>
+        new(
+            b.BudgetId,
+            b.DepartmentCode,
+            b.DepartmentName,
+            b.FiscalYear,
+            b.AllocatedAmount,
+            b.SpentAmount,
+            b.RemainingAmount,
+            b.Status,
+            b.LineItems.Select(li => new BudgetLineItemDto(li.Id, li.Category, li.Allocated, li.Spent, li.Remaining)).ToList());
 }
 
 public sealed record BudgetLineItemDto(string Id, string Category, decimal Allocated, decimal Spent, decimal Remaining);
@@ -104,5 +98,8 @@ public sealed record DepartmentBudgetDto(
 
 public sealed record BudgetSummaryDto(string FiscalYear, decimal TotalAllocated, decimal TotalSpent, decimal TotalRemaining);
 
-public sealed record CreateBudgetRequest(string DepartmentCode, string DepartmentName, string FiscalYear, decimal AllocatedAmount);
-
+public sealed record CreateBudgetRequest(
+    string DepartmentCode,
+    string DepartmentName,
+    string? FiscalYear,
+    decimal AllocatedAmount);

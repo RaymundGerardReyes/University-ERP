@@ -84,6 +84,8 @@ try
     await SeedProgramOfferingsAsync(host.Services, logger);
     await CreateCurriculumSchemaAsync(host.Services, logger);
     await CreateEnrollmentSchemaAsync(host.Services, logger);
+    await CreateAdministrationWave1SchemasAsync(host.Services, logger);
+    await CreateAdministrationWave2SchemasAsync(host.Services, logger);
     await SeedCurriculumDataAsync(host.Services, logger);
     await SeedBaselineEnrolledStudentAsync(host.Services, logger);
 
@@ -503,8 +505,17 @@ static async Task CreateFinanceSchemaAsync(IServiceProvider services, ILogger lo
             "PaidAmount" DECIMAL(18,2) NOT NULL,
             "Description" TEXT NOT NULL,
             "Status" VARCHAR(50) NOT NULL,
-            "IssuedOnUtc" TIMESTAMPTZ NOT NULL
+            "IssuedOnUtc" TIMESTAMPTZ NOT NULL,
+            "TermId" VARCHAR(50) NOT NULL DEFAULT 'TERM-FALL-2026',
+            "IsFinalized" BOOLEAN NOT NULL DEFAULT FALSE,
+            "FinalizedOnUtc" TIMESTAMPTZ,
+            "DueDateUtc" TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days')
         );
+
+        ALTER TABLE finance."StudentBillings" ADD COLUMN IF NOT EXISTS "TermId" VARCHAR(50) NOT NULL DEFAULT 'TERM-FALL-2026';
+        ALTER TABLE finance."StudentBillings" ADD COLUMN IF NOT EXISTS "IsFinalized" BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE finance."StudentBillings" ADD COLUMN IF NOT EXISTS "FinalizedOnUtc" TIMESTAMPTZ;
+        ALTER TABLE finance."StudentBillings" ADD COLUMN IF NOT EXISTS "DueDateUtc" TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days');
 
         CREATE TABLE IF NOT EXISTS finance."CashTransactions" (
             "Id" UUID NOT NULL PRIMARY KEY,
@@ -540,11 +551,143 @@ static async Task CreateFinanceSchemaAsync(IServiceProvider services, ILogger lo
         ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "IdempotencyKey" TEXT;
         ALTER TABLE finance."PaymentSessions" ADD COLUMN IF NOT EXISTS "ReturnUrl" TEXT;
 
+        CREATE TABLE IF NOT EXISTS finance."PayrollDisbursements" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "PayrollBatchId" UUID NOT NULL,
+            "EventId" UUID NOT NULL,
+            "TotalEmployeesProcessed" INT NOT NULL,
+            "TotalDisbursementAmount" NUMERIC(18,2) NOT NULL,
+            "PayPeriod" VARCHAR(50) NOT NULL,
+            "Status" VARCHAR(30) NOT NULL DEFAULT 'Recorded',
+            "TransactionReference" VARCHAR(100),
+            "RecordedOnUtc" TIMESTAMPTZ NOT NULL,
+            "DisbursedOnUtc" TIMESTAMPTZ
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_PayrollDisbursements_PayrollBatchId" ON finance."PayrollDisbursements" ("PayrollBatchId");
+
+        CREATE TABLE IF NOT EXISTS finance."DepartmentBudgets" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "BudgetCode" VARCHAR(50) NOT NULL,
+            "DepartmentCode" VARCHAR(50) NOT NULL,
+            "DepartmentName" VARCHAR(200) NOT NULL,
+            "FiscalYear" VARCHAR(30) NOT NULL,
+            "AllocatedAmount" NUMERIC(18,2) NOT NULL,
+            "SpentAmount" NUMERIC(18,2) NOT NULL,
+            "Status" VARCHAR(30) NOT NULL DEFAULT 'ON_TRACK',
+            "CreatedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_DepartmentBudgets_BudgetCode" ON finance."DepartmentBudgets" ("BudgetCode");
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_DepartmentBudgets_DepartmentCode_FiscalYear" ON finance."DepartmentBudgets" ("DepartmentCode", "FiscalYear");
+
+        CREATE TABLE IF NOT EXISTS finance."BudgetLineItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "DepartmentBudgetId" UUID NOT NULL REFERENCES finance."DepartmentBudgets" ("Id") ON DELETE CASCADE,
+            "LineItemCode" VARCHAR(50) NOT NULL,
+            "Category" VARCHAR(200) NOT NULL,
+            "Allocated" NUMERIC(18,2) NOT NULL,
+            "Spent" NUMERIC(18,2) NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS "IX_BudgetLineItems_DepartmentBudgetId" ON finance."BudgetLineItems" ("DepartmentBudgetId");
+
+        CREATE TABLE IF NOT EXISTS finance."ScholarshipSchemes" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "SchemeCode" VARCHAR(50) NOT NULL,
+            "Name" VARCHAR(200) NOT NULL,
+            "Type" VARCHAR(50) NOT NULL,
+            "DiscountType" VARCHAR(30) NOT NULL,
+            "Value" NUMERIC(18,2) NOT NULL,
+            "MinGpaRequired" NUMERIC(4,2) NOT NULL,
+            "Sponsor" VARCHAR(200) NOT NULL,
+            "IsActive" BOOLEAN NOT NULL DEFAULT TRUE
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_ScholarshipSchemes_SchemeCode" ON finance."ScholarshipSchemes" ("SchemeCode");
+
+        CREATE TABLE IF NOT EXISTS finance."ScholarshipApplications" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "ApplicationCode" VARCHAR(50) NOT NULL,
+            "StudentId" UUID NOT NULL,
+            "StudentBillingId" UUID,
+            "StudentNumber" VARCHAR(50) NOT NULL,
+            "StudentName" VARCHAR(200) NOT NULL,
+            "Program" VARCHAR(200) NOT NULL,
+            "YearLevel" INT NOT NULL,
+            "SchemeId" VARCHAR(50) NOT NULL,
+            "SchemeName" VARCHAR(200) NOT NULL,
+            "Sponsor" VARCHAR(200) NOT NULL,
+            "DiscountType" VARCHAR(30) NOT NULL,
+            "DiscountValue" NUMERIC(18,2) NOT NULL,
+            "AppliedDiscountAmount" NUMERIC(18,2) NOT NULL,
+            "Gpa" NUMERIC(4,2) NOT NULL,
+            "EnrolledUnits" INT NOT NULL,
+            "TuitionFeeTotal" NUMERIC(18,2) NOT NULL,
+            "Status" VARCHAR(30) NOT NULL DEFAULT 'SUBMITTED',
+            "RejectionReason" VARCHAR(500),
+            "SubmittedOnUtc" TIMESTAMPTZ NOT NULL,
+            "ReviewedOnUtc" TIMESTAMPTZ
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_ScholarshipApplications_ApplicationCode" ON finance."ScholarshipApplications" ("ApplicationCode");
+
         INSERT INTO finance."StudentBillings" ("Id", "StudentId", "TotalAmount", "PaidAmount", "Description", "Status", "IssuedOnUtc")
         VALUES 
             ('11111111-1111-1111-1111-111111111101', '00000000-0000-0000-0000-000000000004', 4500.00, 0.00, 'Fall 2026 Tuition', 'Pending', NOW()),
             ('11111111-1111-1111-1111-111111111102', '00000000-0000-0000-0000-000000000004', 50.00, 50.00, 'Application Fee', 'Paid', NOW() - INTERVAL '5 days')
         ON CONFLICT ("Id") DO NOTHING;
+
+        INSERT INTO finance."DepartmentBudgets" ("Id", "BudgetCode", "DepartmentCode", "DepartmentName", "FiscalYear", "AllocatedAmount", "SpentAmount", "Status", "CreatedOnUtc")
+        VALUES
+            ('22222222-2222-2222-2222-222222222201', 'BDG-001', 'CS-DEPT', 'Computer Science & Information Technology', 'FY2026-2027', 5000000.00, 0.00, 'ON_TRACK', NOW()),
+            ('22222222-2222-2222-2222-222222222202', 'BDG-002', 'ENG-DEPT', 'College of Engineering & Architecture', 'FY2026-2027', 6000000.00, 0.00, 'ON_TRACK', NOW())
+        ON CONFLICT DO NOTHING;
+
+        INSERT INTO finance."BudgetLineItems" ("Id", "DepartmentBudgetId", "LineItemCode", "Category", "Allocated", "Spent")
+        VALUES
+            ('33333333-3333-3333-3333-333333333301', '22222222-2222-2222-2222-222222222201', 'li-1', 'Personnel Services (Faculty Honoraria)', 3000000.00, 0.00),
+            ('33333333-3333-3333-3333-333333333302', '22222222-2222-2222-2222-222222222201', 'li-2', 'Computer Lab Software Licenses & Cloud', 1200000.00, 0.00),
+            ('33333333-3333-3333-3333-333333333303', '22222222-2222-2222-2222-222222222201', 'li-3', 'Hardware Upgrades & Maintenance', 800000.00, 0.00),
+            ('33333333-3333-3333-3333-333333333304', '22222222-2222-2222-2222-222222222202', 'li-4', 'Heavy Machinery Lab Maintenance', 3000000.00, 0.00),
+            ('33333333-3333-3333-3333-333333333305', '22222222-2222-2222-2222-222222222202', 'li-5', 'Faculty Research Grants & Travel', 1800000.00, 0.00),
+            ('33333333-3333-3333-3333-333333333306', '22222222-2222-2222-2222-222222222202', 'li-6', 'Student Capstone Fabrication Consumables', 1200000.00, 0.00)
+        ON CONFLICT ("Id") DO NOTHING;
+
+        INSERT INTO finance."ScholarshipSchemes" ("Id", "SchemeCode", "Name", "Type", "DiscountType", "Value", "MinGpaRequired", "Sponsor", "IsActive")
+        VALUES
+            ('44444444-4444-4444-4444-444444444401', 'sch-scheme-1', 'President''s Academic Excellence Grant', 'INSTITUTIONAL', 'PERCENTAGE', 100.00, 3.75, 'University Endowment Fund', TRUE),
+            ('44444444-4444-4444-4444-444444444402', 'sch-scheme-2', 'Dean''s Partial Merit Scholarship', 'INSTITUTIONAL', 'PERCENTAGE', 50.00, 3.50, 'Academic Affairs', TRUE),
+            ('44444444-4444-4444-4444-444444444403', 'sch-scheme-3', 'CHED Tertiary Education Subsidy (TES)', 'GOVERNMENT', 'FIXED_AMOUNT', 20000.00, 2.50, 'Commission on Higher Education (CHED)', TRUE)
+        ON CONFLICT DO NOTHING;
+
+        INSERT INTO finance."ScholarshipApplications" (
+            "Id", "ApplicationCode", "StudentId", "StudentBillingId", "StudentNumber", "StudentName",
+            "Program", "YearLevel", "SchemeId", "SchemeName", "Sponsor", "DiscountType", "DiscountValue",
+            "AppliedDiscountAmount", "Gpa", "EnrolledUnits", "TuitionFeeTotal", "Status", "SubmittedOnUtc"
+        )
+        VALUES (
+            '55555555-5555-5555-5555-555555555501',
+            'app-fall2026-001',
+            '00000000-0000-0000-0000-000000000004',
+            '11111111-1111-1111-1111-111111111101',
+            '2026-00004',
+            'John Doe',
+            'Fall 2026 Tuition',
+            2,
+            'sch-scheme-2',
+            'Dean''s Partial Merit Scholarship',
+            'Academic Affairs',
+            'PERCENTAGE',
+            50.00,
+            0.00,
+            3.65,
+            21,
+            4500.00,
+            'SUBMITTED',
+            NOW()
+        )
+        ON CONFLICT DO NOTHING;
         """;
     await using var cmd = new NpgsqlCommand(sql, conn);
     await cmd.ExecuteNonQueryAsync();
@@ -5191,6 +5334,145 @@ static async Task SeedCurriculumDataAsync(IServiceProvider services, ILogger log
     await InsertPrereq("PSYCH 200", "PSYCH 195");
 
     Console.WriteLine("Curriculum data seeded successfully (BSA, BSCS, BSIT, BSMA, BSBA-FM, BSBA-MM, BSBA-OM, BSAIS, BSN, BSMLS, BSRT, BSBIO, BSMB, BSDSA, BSGE, BSMATH, BSSTAT, BSM, BSAGRI, BSARCH, BSECE, BSCpE, BSCE, BSME, BSPHYS, BSAPHY, BSAPMATH, JD, LLM, MSCYBER, MSCS, MSDS, MD, BSPSYCH).");
+}
+
+static async Task CreateAdministrationWave1SchemasAsync(IServiceProvider services, ILogger logger)
+{
+    var rawConn = services.GetRequiredService<RawConnectionString>();
+    Console.WriteLine("Ensuring hr, payroll, facilities, and library schemas exist via raw SQL...");
+
+    await using var conn = new NpgsqlConnection(rawConn.Value);
+    await conn.OpenAsync();
+
+    var sql = """
+        CREATE SCHEMA IF NOT EXISTS hr;
+        CREATE TABLE IF NOT EXISTS hr."Employees" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "FirstName" VARCHAR(100) NOT NULL,
+            "LastName" VARCHAR(100) NOT NULL,
+            "Role" VARCHAR(100) NOT NULL,
+            "DepartmentId" VARCHAR(100) NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'Active',
+            "HiredOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE SCHEMA IF NOT EXISTS payroll;
+        CREATE TABLE IF NOT EXISTS payroll."Payslips" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "EmployeeId" UUID NOT NULL,
+            "BasicSalary" NUMERIC(18,2) NOT NULL,
+            "Allowances" NUMERIC(18,2) NOT NULL,
+            "Deductions" NUMERIC(18,2) NOT NULL,
+            "NetPay" NUMERIC(18,2) NOT NULL,
+            "PayPeriod" VARCHAR(50) NOT NULL,
+            "IssuedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS "IX_Payslips_EmployeeId_PayPeriod"
+            ON payroll."Payslips" ("EmployeeId", "PayPeriod");
+
+        CREATE SCHEMA IF NOT EXISTS facilities;
+        CREATE TABLE IF NOT EXISTS facilities."FacilityReservations" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "RoomName" VARCHAR(120) NOT NULL,
+            "ReservedBy" VARCHAR(150) NOT NULL,
+            "StartTime" TIMESTAMPTZ NOT NULL,
+            "EndTime" TIMESTAMPTZ NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'Confirmed'
+        );
+        CREATE INDEX IF NOT EXISTS "IX_FacilityReservations_Room_Window"
+            ON facilities."FacilityReservations" ("RoomName", "StartTime", "EndTime");
+
+        CREATE SCHEMA IF NOT EXISTS library;
+        CREATE TABLE IF NOT EXISTS library."CatalogItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "Title" VARCHAR(256) NOT NULL,
+            "Author" VARCHAR(200) NOT NULL,
+            "Isbn" VARCHAR(50) NOT NULL,
+            "ItemType" VARCHAR(50) NOT NULL,
+            "IsAvailable" BOOLEAN NOT NULL DEFAULT TRUE,
+            "CurrentBorrowerId" UUID
+        );
+        """;
+
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    await cmd.ExecuteNonQueryAsync();
+    Console.WriteLine("hr, payroll, facilities, and library schemas are ready.");
+}
+
+static async Task CreateAdministrationWave2SchemasAsync(IServiceProvider services, ILogger logger)
+{
+    var rawConn = services.GetRequiredService<RawConnectionString>();
+    Console.WriteLine("Ensuring assets, inventory, canteen, procurement, and transport schemas exist via raw SQL...");
+
+    await using var conn = new NpgsqlConnection(rawConn.Value);
+    await conn.OpenAsync();
+
+    var sql = """
+        CREATE SCHEMA IF NOT EXISTS assets;
+        CREATE TABLE IF NOT EXISTS assets."Assets" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "AssetName" VARCHAR(200) NOT NULL,
+            "Category" VARCHAR(100) NOT NULL,
+            "SerialNumber" VARCHAR(100) NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'Active',
+            "PurchaseValue" NUMERIC(18,2) NOT NULL,
+            "AcquiredOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE SCHEMA IF NOT EXISTS inventory;
+        CREATE TABLE IF NOT EXISTS inventory."StockItems" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "ItemName" VARCHAR(200) NOT NULL,
+            "Category" VARCHAR(100) NOT NULL,
+            "Quantity" INT NOT NULL,
+            "ReorderLevel" INT NOT NULL,
+            "StorageLocation" VARCHAR(120) NOT NULL,
+            "LastUpdatedUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE SCHEMA IF NOT EXISTS canteen;
+        CREATE TABLE IF NOT EXISTS canteen."MealPlans" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "PlanName" VARCHAR(150) NOT NULL,
+            "DailyCost" NUMERIC(18,2) NOT NULL,
+            "IsActive" BOOLEAN NOT NULL DEFAULT TRUE,
+            "CreatedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS canteen."MealReservations" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "StudentId" UUID NOT NULL,
+            "MealPlanId" UUID NOT NULL,
+            "ReservationDate" TIMESTAMPTZ NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'Reserved',
+            "CreatedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS "IX_MealReservations_Student_Date"
+            ON canteen."MealReservations" ("StudentId", "ReservationDate");
+
+        CREATE SCHEMA IF NOT EXISTS procurement;
+        CREATE TABLE IF NOT EXISTS procurement."PurchaseOrders" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "VendorId" VARCHAR(120) NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'PendingApproval',
+            "TotalAmount" NUMERIC(18,2) NOT NULL,
+            "RequestedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+
+        CREATE SCHEMA IF NOT EXISTS transport;
+        CREATE TABLE IF NOT EXISTS transport."BusRoutes" (
+            "Id" UUID NOT NULL PRIMARY KEY,
+            "RouteName" VARCHAR(150) NOT NULL,
+            "VehiclePlateNumber" VARCHAR(50) NOT NULL,
+            "DriverId" VARCHAR(100) NOT NULL DEFAULT '',
+            "Capacity" INT NOT NULL,
+            "Status" VARCHAR(50) NOT NULL DEFAULT 'Unassigned',
+            "CreatedOnUtc" TIMESTAMPTZ NOT NULL
+        );
+        """;
+
+    await using var cmd = new NpgsqlCommand(sql, conn);
+    await cmd.ExecuteNonQueryAsync();
+    Console.WriteLine("assets, inventory, canteen, procurement, and transport schemas are ready.");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ using MediatR;
 using SharedKernel.Domain.Primitives;
 using Finance.Application.Abstractions;
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -20,7 +21,22 @@ public sealed class ApplyScholarshipCommandHandler : IRequestHandler<ApplySchola
 
     public async Task<Result<bool>> Handle(ApplyScholarshipCommand request, CancellationToken cancellationToken)
     {
-        var billing = await _repository.GetByStudentIdAsync(request.StudentId, cancellationToken);
+        var allBillings = await _repository.GetAllAsync(cancellationToken);
+        var studentBillings = (allBillings ?? Array.Empty<Finance.Domain.Aggregates.StudentBilling>())
+            .Where(b => b.StudentId == request.StudentId)
+            .ToList();
+
+        var billing = studentBillings
+            .Where(b =>
+                !string.Equals(b.Status, "Cleared", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(b.Status, "PAID", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(b.Status, "FullyPaid", StringComparison.OrdinalIgnoreCase) &&
+                b.TotalAmount > b.PaidAmount)
+            .OrderByDescending(b => b.TotalAmount - b.PaidAmount)
+            .FirstOrDefault()
+            ?? studentBillings.FirstOrDefault()
+            ?? await _repository.GetByStudentIdAsync(request.StudentId, cancellationToken);
+
         if (billing == null)
             return Result<bool>.Failure(new Error("Finance.NotFound", "Billing record not found for student."));
 

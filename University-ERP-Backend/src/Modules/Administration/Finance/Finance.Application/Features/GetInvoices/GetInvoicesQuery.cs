@@ -2,8 +2,18 @@ namespace Finance.Application.Features.GetInvoices;
 
 using MediatR;
 using SharedKernel.Domain.Primitives;
+using System;
 using System.Collections.Generic;
 
-public record GetInvoicesQuery : IRequest<Result<IReadOnlyList<InvoiceDto>>>;
+public record GetInvoicesQuery(string? TermId = null) : IRequest<Result<IReadOnlyList<InvoiceDto>>>;
 
-public record InvoiceDto(string Id, string StudentId, decimal Amount, decimal PaidAmount, string Description, string Status, System.DateTime IssuedOnUtc);
+public record InvoiceDto(
+    string InvoiceId,
+    string StudentId,
+    string TermId,
+    decimal AmountDue,
+    decimal AmountPaid,
+    string DueDate,
+    string Status,
+    string Description,
+    DateTime IssuedOnUtc);

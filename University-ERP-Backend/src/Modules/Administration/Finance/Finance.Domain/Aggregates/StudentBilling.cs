@@ -11,20 +11,48 @@ public sealed class StudentBilling : AggregateRoot<Guid>
     public string Description { get; private set; } = string.Empty;
     public string Status { get; private set; } = string.Empty;
     public DateTime IssuedOnUtc { get; private set; }
+    public string TermId { get; private set; } = "TERM-FALL-2026";
+    public bool IsFinalized { get; private set; }
+    public DateTime? FinalizedOnUtc { get; private set; }
+    public DateTime DueDateUtc { get; private set; }
 
     private StudentBilling() { }
 
-    private StudentBilling(Guid id, Guid studentId, decimal amount, string description) : base(id)
+    private StudentBilling(
+        Guid id,
+        Guid studentId,
+        decimal amount,
+        string description,
+        string termId = "TERM-FALL-2026",
+        DateTime? dueDateUtc = null) : base(id)
     {
+        var issuedOnUtc = DateTime.UtcNow;
         StudentId = studentId;
         TotalAmount = amount;
         PaidAmount = 0m;
         Description = description;
         Status = "Unpaid";
-        IssuedOnUtc = DateTime.UtcNow;
+        IssuedOnUtc = issuedOnUtc;
+        TermId = string.IsNullOrWhiteSpace(termId) ? "TERM-FALL-2026" : termId.Trim();
+        IsFinalized = false;
+        FinalizedOnUtc = null;
+        DueDateUtc = dueDateUtc.HasValue ? NormalizeUtc(dueDateUtc.Value) : issuedOnUtc.AddDays(30);
     }
 
+    private static DateTime NormalizeUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            : value.ToUniversalTime();
+
     public static Result<StudentBilling> IssueInvoice(Guid studentId, decimal amount, string description)
+        => IssueInvoice(studentId, amount, description, "TERM-FALL-2026", null);
+
+    public static Result<StudentBilling> IssueInvoice(
+        Guid studentId,
+        decimal amount,
+        string description,
+        string termId,
+        DateTime? dueDateUtc = null)
     {
         if (amount <= 0)
             return Result<StudentBilling>.Failure(new Error("Finance.InvalidAmount", "Invoice amount must be greater than zero."));
@@ -32,7 +60,20 @@ public sealed class StudentBilling : AggregateRoot<Guid>
         if (string.IsNullOrWhiteSpace(description))
             return Result<StudentBilling>.Failure(new Error("Finance.InvalidDescription", "Invoice description is required."));
 
-        return Result<StudentBilling>.Success(new StudentBilling(Guid.NewGuid(), studentId, amount, description));
+        DateTime? normalizedDueDateUtc = dueDateUtc.HasValue ? NormalizeUtc(dueDateUtc.Value) : null;
+        return Result<StudentBilling>.Success(new StudentBilling(Guid.NewGuid(), studentId, amount, description, termId, normalizedDueDateUtc));
+    }
+
+    public Result<bool> FinalizeAssessment()
+    {
+        if (TotalAmount <= 0m)
+            return Result<bool>.Failure(new Error("Finance.InvalidAmount", "Cannot finalize an assessment with zero or negative amount."));
+        if (IsFinalized)
+            return Result<bool>.Failure(new Error("Finance.AlreadyFinalized", "Assessment has already been finalized."));
+
+        IsFinalized = true;
+        FinalizedOnUtc = DateTime.UtcNow;
+        return Result<bool>.Success(true);
     }
 
     public Result<bool> AssessTuition(decimal amount)
@@ -45,10 +86,16 @@ public sealed class StudentBilling : AggregateRoot<Guid>
     public Result<bool> ApplyScholarship(decimal deduction, string grantType)
     {
         if (Status == "Cleared") return Result<bool>.Failure(new Error("Finance.AlreadyCleared", "Cannot apply scholarship to a cleared ledger."));
+        if (deduction <= 0m) return Result<bool>.Failure(new Error("Finance.InvalidDeduction", "Scholarship deduction must be greater than zero."));
+        if (string.IsNullOrWhiteSpace(grantType)) return Result<bool>.Failure(new Error("Finance.InvalidGrantType", "Grant type is required."));
         if (deduction > TotalAmount - PaidAmount) return Result<bool>.Failure(new Error("Finance.InvalidDeduction", "Scholarship deduction exceeds remaining balance."));
 
         TotalAmount -= deduction;
         Description += $" | Grant Applied: {grantType}";
+        if (TotalAmount <= PaidAmount)
+        {
+            Status = "PAID";
+        }
         return Result<bool>.Success(true);
     }
 

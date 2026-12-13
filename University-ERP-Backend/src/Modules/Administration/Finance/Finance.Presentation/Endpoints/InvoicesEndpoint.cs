@@ -1,8 +1,8 @@
 namespace Finance.Presentation.Endpoints;
 
+using Finance.Application.Features.GetInvoices;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Finance.Application.Features.GetInvoices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,14 +18,14 @@ public class InvoicesEndpoint : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetInvoices(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetInvoices([FromQuery] string? termId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetInvoicesQuery(), cancellationToken);
+        var result = await _mediator.Send(new GetInvoicesQuery(termId), cancellationToken);
         if (result.IsSuccess)
         {
             return Ok(result.Value);
         }
-        
-        return BadRequest(result.Error);
+
+        return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
     }
 }

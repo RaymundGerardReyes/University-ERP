@@ -41,6 +41,10 @@ public static class FinanceModuleRegistration
         // NEW: Register PaymentSessionRepository
         services.AddScoped<IPaymentSessionRepository, PaymentSessionRepository>();
 
+        services.AddScoped<IPayrollDisbursementRepository, PayrollDisbursementRepository>();
+        services.AddScoped<IDepartmentBudgetRepository, DepartmentBudgetRepository>();
+        services.AddScoped<IScholarshipRepository, ScholarshipRepository>();
+
         services.AddHttpClient<IPaymentGatewayService, Finance.Infrastructure.Services.BankingIntegrationService>((provider, client) =>
         {
             var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PaymentGatewayOptions>>().Value;
