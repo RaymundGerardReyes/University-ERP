@@ -35,8 +35,18 @@ Backend tests are organized at two levels:
 Run from repo root (`D:\University-ERP`) or backend root (`D:\University-ERP\University-ERP-Backend`):
 
 ### Run Entire Backend Solution
+> **Important**: `dotnet test UniversityErp.slnx` runs the centralized suites (`ArchitectureTests`, `DomainTests`, `EndToEndTests`). Per-module `*.Tests.csproj` projects must be targeted directly (or via `.scripts/erp-flow.sh`'s `run_dotnet_tests_parallel`).
 ```powershell
 dotnet test UniversityErp.slnx
+```
+
+### Parallel Multi-Suite Runner (`.scripts/erp-flow.sh` in Git Bash)
+```bash
+source .scripts/erp-flow.sh
+run_dotnet_tests_parallel \
+  University-ERP-Backend/tests/ArchitectureTests/UniversityErp.ArchitectureTests.csproj \
+  University-ERP-Backend/tests/DomainTests/UniversityErp.DomainTests.csproj \
+  University-ERP-Backend/tests/EndToEndTests/UniversityErp.EndToEndTests.csproj
 ```
 
 ### Run Architecture Tests (Critical for Modular Monolith Integrity)
@@ -68,12 +78,10 @@ dotnet test University-ERP-Backend/src/Modules/Academic/StudentInformation/Stude
 dotnet test University-ERP-Backend/src/Modules/Academic/Curriculum/Curriculum.Tests/Curriculum.Tests.csproj
 dotnet test University-ERP-Backend/src/Modules/Academic/AcademicScheduling/AcademicScheduling.Tests/AcademicScheduling.Tests.csproj
 
-# Exams, Assessments & LMS
+# Exams & LMS (Assessments & Teaching are dormant/superseded — 0 production .csproj files)
 dotnet test University-ERP-Backend/src/Modules/Academic/Examination/Examination.Tests/Examination.Tests.csproj
-dotnet test University-ERP-Backend/src/Modules/Academic/Assessments/Assessments.Tests/Assessments.Tests.csproj
 dotnet test University-ERP-Backend/src/Modules/Academic/LearningManagement/LearningManagement.Tests/LearningManagement.Tests.csproj
 dotnet test University-ERP-Backend/src/Modules/Academic/Registrar/Registrar.Tests/Registrar.Tests.csproj
-dotnet test University-ERP-Backend/src/Modules/Academic/Teaching/Teaching.Tests/Teaching.Tests.csproj
 ```
 
 ### Administration Domain Modules
@@ -157,3 +165,7 @@ dotnet test --filter "FullyQualifiedName~Regression"
    ```powershell
    docker compose restart postgres
    ```
+3. **EF Core 10 `WebApplicationFactory` Dual-Provider Error (`500` on HTTP E2E Tests)**:
+   When replacing an Npgsql `DbContext` with `UseInMemoryDatabase` inside `ConfigureServices`, remove **`IDbContextOptionsConfiguration<TDbContext>`** (`Microsoft.EntityFrameworkCore.Infrastructure`) along with `DbContextOptions<TDbContext>` and `TDbContext`.
+4. **Scaffolded `.Tests.csproj` Missing InMemory / Presentation Refs**:
+   If adding InMemory regression tests triggers `CS1061`, add `Microsoft.EntityFrameworkCore.InMemory` (`10.0.10`) to the module's `.Tests.csproj`. Add `<ProjectReference>` to `*.Presentation.csproj` for controller tests.

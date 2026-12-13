@@ -53,7 +53,8 @@ All cross-cutting logic must be consumed from `libs/` via workspace aliases:
 
 3. **`@university-erp/api-clients`** (`libs/api-clients`):
    - Strongly typed clients grouped by domain: `admissionsApi`, `financeApi`, `registrarApi`, `teachingApi`, etc.
-   - All network calls must pass through these clients.
+   - `apiClient` (`libs/api-clients/apiClient.ts`) already sets **`baseURL: '/api/v1'`** — **NEVER** prefix paths with `/api/v1/` or `/api/` (causes `/api/v1/api/v1/...` 404s).
+   - **ALL** client files inside `libs/api-clients/**` must import `apiClient` (never raw `axios`) so the `global_identity_token` Bearer header attaches automatically.
 
 4. **`@university-erp/shell-kit`** (`libs/shell-kit`):
    - `AppShell`, `AuthGuard`, `portalRegistry`, `queryClient`, `bootstrapPortal`.
@@ -66,7 +67,11 @@ All cross-cutting logic must be consumed from `libs/` via workspace aliases:
    - Sends logs to dev terminal via `POST /__terminal-log` and production telemetry.
 
 7. **`@university-erp/workflow-sdk`** (`libs/workflow-sdk`):
-   - Reusable multi-step workflows (`AdmissionWorkflow`, `EnrollmentWorkflow`, etc.).
+   - Reusable multi-step workflows. **Live today**: `AdmissionWorkflow` (5/5 stages wired to `admissionsApi`) and `FinanceWorkflow.ReconcilePayment`. Verify other `*Workflow.ts` files are not no-op `Promise.resolve` stubs before calling them.
+
+### Portal Style Isolation
+- Every portal's `src/main.tsx` must import **`@university-erp/ui-kit/styles.css`**.
+- **NEVER** cross-import CSS from another app (e.g., `../../applicant-portal/src/theme.css`).
 
 ---
 
@@ -157,7 +162,22 @@ export const [FeatureName]Page: React.FC = () => {
         subtitle="Manage and view domain records."
       />
       <Card>
-        <Table data={data || []} />
+        <Table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data || []).map((row) => (
+              <tr key={row.id}>
+                <td>{row.title}</td>
+                <td><Badge colorScheme={row.status === 'Active' ? 'success' : 'neutral'}>{row.status}</Badge></td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       </Card>
     </div>
   );
@@ -180,6 +200,7 @@ export const [FeatureName]Page: React.FC = () => {
 1. **Explicit Return URL Transmission**:
    - Whenever an app creates an external payment gateway session (via `financeApi.createPaymentSession` or module-specific API clients), it **MUST** include an explicit `returnUrl` indicating where the payment gateway redirects the browser after checkout (e.g. `${window.location.origin}/payment-return?type=...`).
    - Never rely on static server-side default redirect URLs for browser callbacks.
+   - In `apps/payment-gateway/src/App.tsx`, validate `returnUrl` via `resolveSafeReturnUrl()` (reject `javascript:` / protocol-relative `//`) and redirect using `window.location.assign(safeReturnUrl)` — never rely on `window.close()` alone for same-tab redirects.
 
 2. **Dedicated Payment Return Route**:
    - Any portal invoking online checkout must register a dedicated `/payment-return` route (e.g., `PaymentReturn.page.tsx`).

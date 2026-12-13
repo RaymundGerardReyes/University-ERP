@@ -17,18 +17,18 @@ All integration events are defined in `University-ERP-Backend/src/Contracts/Inte
 ### Academic Domain
 | Event | Triggering Context | Downstream Consumers |
 | :--- | :--- | :--- |
-| `StudentEnrolledIntegrationEvent` | `Enrollment`, `StudentInformation` | `Finance` (Tuition assessment), `IdentityAccess` (Account provisioning), `LMS` (Course enrollment) |
+| `StudentEnrolledIntegrationEvent` *(note: duplicate contracts exist in `StudentLifecycle` & `Academic`)* | `Admissions` (`StudentLifecycle`), `Enrollment` | `StudentInformation`, `IdentityAccess`, `Finance` (Tuition assessment), `LMS` (Course enrollment) |
 | `CourseDroppedIntegrationEvent` | `Enrollment` | `Finance` (Tuition refund/adjustment), `AcademicScheduling` (Seat release) |
 | `WaitlistPromotedIntegrationEvent` | `Enrollment` | `Notification` (Alert student), `Finance` (Tuition hold) |
-| `GradesPostedIntegrationEvent` | `Assessments`, `Registrar` | `StudentInformation` (Update GPA), `Graduation` (Clearance evaluation) |
-| `ExamResultPublishedIntegrationEvent` | `Examination` | `StudentInformation`, `Admissions` |
+| `GradesPostedIntegrationEvent` | `Examination` (`SubmitGradesCommand`) | `StudentInformation` (Update GPA & standing), `Graduation` (Clearance evaluation) |
+| `ExamResultPublishedIntegrationEvent` | `Examination` (`PublishExamResultCommand`) | `StudentInformation`, `Admissions` |
 
 ### Administration Domain
 | Event | Triggering Context | Downstream Consumers |
 | :--- | :--- | :--- |
 | `InvoiceIssuedIntegrationEvent` | `Finance` | `StudentPortal` (Notification), `StudentInformation` (Billing hold) |
-| `PaymentVerifiedIntegrationEvent` | `Finance` | `Admissions` (Unlock enrollment handoff), `Registrar` (Clear registration hold) |
-| `PayrollCalculatedIntegrationEvent` | `Payroll` | `Finance` (General ledger journal entry) |
+| `PaymentVerifiedIntegrationEvent` | `Finance` (incl. `CompleteCashTransactionCommand`!) | `Admissions` (Mark fee paid), `Finance` (`[REF:]` idempotent ledger update) |
+| `PayrollCalculatedIntegrationEvent` | `Payroll` (`GeneratePayslipCommand`) | `Finance` (General ledger disbursement — Wave 2), `Notification` |
 
 ### Governance Domain
 | Event | Triggering Context | Downstream Consumers |
@@ -78,46 +78,45 @@ SSO account & email      record & course limits   full tuition
 ### Step 1: Define Event Contract in `Contracts/`
 File: `src/Contracts/IntegrationEvents/<Domain>/<EventName>IntegrationEvent.cs`
 ```csharp
-using UniversityErp.SharedKernel.Domain;
+using SharedKernel.Domain.Primitives;
 
-namespace UniversityErp.Contracts.IntegrationEvents.<Domain>;
+namespace Contracts.IntegrationEvents.<Domain>;
 
 public sealed record <EventName>IntegrationEvent(
     Guid EventId,
-    DateTime OccurredOn,
+    DateTime OccurredOnUtc,
     Guid AggregateId,
-    string CorrelationId,
-    // Domain-specific payloads
     string StudentNumber,
     decimal Amount
-) : INotification;
+) : IDomainEvent; // or INotification
 ```
 
-### Step 2: Publish via Outbox in Publishing Module
-Inside `<Module>.Application`:
+### Step 2: Publish Post-Commit via MediatR `IPublisher` (or Outbox)
+Inside `<Module>.Application` — **always call `SaveChangesAsync()` BEFORE publishing**, and pass idempotency keys (e.g., `PaymentReference`) to prevent in-process double-counting:
 ```csharp
-// Inside Command Handler after state mutation:
-var integrationEvent = new <EventName>IntegrationEvent(
-    Guid.NewGuid(),
-    DateTime.UtcNow,
-    aggregate.Id,
-    _correlationContext.CorrelationId,
-    aggregate.StudentNumber,
-    aggregate.TotalAmount
-);
+await _repository.SaveChangesAsync(cancellationToken);
 
-await _outboxService.SaveAsync(integrationEvent, cancellationToken);
+if (_publisher is not null)
+{
+    await _publisher.Publish(new <EventName>IntegrationEvent(
+        Guid.NewGuid(),
+        DateTime.UtcNow,
+        aggregate.Id,
+        aggregate.StudentNumber,
+        aggregate.TotalAmount
+    ), cancellationToken);
+}
 ```
 
 ### Step 3: Consume in Downstream Module
 File: `src/Modules/<TargetDomain>/<TargetModule>/<TargetModule>.Application/Consumers/<EventName>IntegrationEventConsumer.cs`
 ```csharp
+using Contracts.IntegrationEvents.<Domain>;
 using MediatR;
-using UniversityErp.Contracts.IntegrationEvents.<Domain>;
 
-namespace UniversityErp.Modules.<TargetModule>.Application.Consumers;
+namespace <TargetModule>.Application.Consumers;
 
-public sealed class <EventName>IntegrationEventConsumer 
+public sealed class <EventName>IntegrationEventConsumer
     : INotificationHandler<<EventName>IntegrationEvent>
 {
     private readonly ISender _sender;
@@ -129,7 +128,6 @@ public sealed class <EventName>IntegrationEventConsumer
 
     public async Task Handle(<EventName>IntegrationEvent notification, CancellationToken ct)
     {
-        // Dispatch local command to preserve CQRS boundary
         await _sender.Send(new Process<EventName>Command(
             notification.AggregateId,
             notification.StudentNumber,

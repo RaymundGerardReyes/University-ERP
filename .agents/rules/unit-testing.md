@@ -13,11 +13,15 @@ This document specifies the rules and testing patterns for all unit tests under 
 
 ## 1. Directory Structure & File Placement
 
-- **Canonical Path**: `University-ERP-Frontend/tests/Unit/<portal-name>/<FeatureName>.unit.test.tsx`
-  - Example: `tests/Unit/admissions-portal/AdmissionCases.unit.test.tsx`
-  - Example: `tests/Unit/registrar-portal/AddDropOversight.unit.test.tsx`
-  - Example: `tests/Unit/libs/ui-kit/Button.unit.test.tsx`
-- **Never** place test files directly inside `apps/<portal-name>/src/features/`. All unit tests are centralized under `tests/Unit/`.
+- **Canonical Paths**:
+  - Unit tests: `University-ERP-Frontend/tests/Unit/<portal-name>/<FeatureName>.unit.test.tsx`
+    - Example: `tests/Unit/admissions-portal/AdmissionCases.unit.test.tsx`
+    - Example: `tests/Unit/registrar-portal/AddDropOversight.unit.test.tsx`
+    - Example: `tests/Unit/libs/ui-kit/Button.unit.test.tsx`
+  - Regression tests: `University-ERP-Frontend/tests/Regression/<scope>/<FeatureName>.regression.test.tsx`
+    - Example: `tests/Regression/api-clients/ApiClientTransport.regression.test.tsx`
+    - Example: `tests/Regression/faculty-portal/Assessments.regression.test.tsx`
+- **Never** place test files directly inside `apps/<portal-name>/src/features/`. All tests are centralized under `tests/`.
 
 ---
 
@@ -138,4 +142,14 @@ Identifiers (e.g. `APP-101`, `TXN-CSH-123`) frequently render in both summary ta
 ### 3. Mandatory Router Wrapping for URL Param Hooks
 Any component consuming `useSearchParams()` or `useLocation()` will throw `useLocation() may be used only in the context of a <Router> component` if rendered without a router.
 - Always wrap test renders in `<MemoryRouter>` even for isolated page tests.
+
+---
+
+## 7. Forbidden False-Confidence Test Patterns
+
+1. **No Inline Fake Components**: Never define a dummy component inside a `.unit.test.tsx` file instead of importing the real page from `apps/<portal-name>/src/features/...`.
+2. **No Tautology Padding**: Never write `expect(true).toBe(true)` or negative-existence checks for unbuilt UI (`expect(screen.queryBy...()).toBeNull()`) to inflate passing test counts.
+3. **No Cross-Portal Misplaced Tests**: Tests under `tests/Unit/<portal-a>/` must only test components belonging to `<portal-a>`.
+4. **No Container-Only or Heading-Only Smoke Tests**: Asserting only `expect(container).toBeDefined()` or `expect(screen.getByRole('heading')).toBeInTheDocument()` does not verify a feature; assert rendered domain data, states, and user interactions.
+
 

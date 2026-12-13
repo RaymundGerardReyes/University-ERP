@@ -6,7 +6,9 @@ description: >-
 
 # Backend CQRS Feature Scaffolder Skill
 
-This skill provides step-by-step instructions and code templates for scaffolding a complete CQRS vertical feature slice in any of the 22 bounded contexts in `University-ERP-Backend`.
+This skill provides step-by-step instructions and compilable code templates for scaffolding a complete CQRS vertical feature slice in `University-ERP-Backend`.
+
+Before scaffolding, check [module-maturity-baseline.md](./references/module-maturity-baseline.md) to verify whether the target module is live, Wave 2 stubbed, or dormant (`Assessments`, `Teaching`).
 
 ---
 
@@ -40,9 +42,9 @@ src/Modules/<Domain>/<Module>/
 ### A. `<FeatureName>Command.cs`
 ```csharp
 using MediatR;
-using UniversityErp.SharedKernel.Domain;
+using SharedKernel.Domain.Primitives;
 
-namespace UniversityErp.Modules.<Module>.Application.Features.<FeatureName>;
+namespace <Module>.Application.Features.<FeatureName>;
 
 public sealed record <FeatureName>Command(
     Guid AggregateId,
@@ -55,7 +57,7 @@ public sealed record <FeatureName>Command(
 ```csharp
 using FluentValidation;
 
-namespace UniversityErp.Modules.<Module>.Application.Features.<FeatureName>;
+namespace <Module>.Application.Features.<FeatureName>;
 
 public sealed class <FeatureName>CommandValidator : AbstractValidator<<FeatureName>Command>
 {
@@ -76,12 +78,12 @@ public sealed class <FeatureName>CommandValidator : AbstractValidator<<FeatureNa
 ### C. `<FeatureName>CommandHandler.cs`
 ```csharp
 using MediatR;
-using UniversityErp.Modules.<Module>.Application.Abstractions;
-using UniversityErp.SharedKernel.Domain;
+using <Module>.Application.Abstractions;
+using SharedKernel.Domain.Primitives;
 
-namespace UniversityErp.Modules.<Module>.Application.Features.<FeatureName>;
+namespace <Module>.Application.Features.<FeatureName>;
 
-public sealed class <FeatureName>CommandHandler 
+public sealed class <FeatureName>CommandHandler
     : IRequestHandler<<FeatureName>Command, Result<<FeatureName>ResponseDto>>
 {
     private readonly I<Module>Repository _repository;
@@ -92,66 +94,79 @@ public sealed class <FeatureName>CommandHandler
     }
 
     public async Task<Result<<FeatureName>ResponseDto>> Handle(
-        <FeatureName>Command request, 
+        <FeatureName>Command request,
         CancellationToken cancellationToken)
     {
         var aggregate = await _repository.GetByIdAsync(request.AggregateId, cancellationToken);
         if (aggregate is null)
         {
-            return Result.Failure<<FeatureName>ResponseDto>(
-                Error.NotFound("<Module>.NotFound", $"Record '{request.AggregateId}' was not found."));
+            return Result<<FeatureName>ResponseDto>.Failure(
+                new Error("<Module>.NotFound", $"Record '{request.AggregateId}' was not found."));
         }
 
         var result = aggregate.ExecuteBusinessLogic(request.ParameterName, request.Amount);
         if (result.IsFailure)
         {
-            return Result.Failure<<FeatureName>ResponseDto>(result.Error);
+            return Result<<FeatureName>ResponseDto>.Failure(result.Error);
         }
 
         await _repository.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(new <FeatureName>ResponseDto(aggregate.Id, "Operation completed successfully."));
+        return Result<<FeatureName>ResponseDto>.Success(
+            new <FeatureName>ResponseDto(aggregate.Id, "Operation completed successfully."));
     }
 }
 ```
 
 ---
 
-## 3. Presentation Endpoint Mapping
+## 3. Presentation Endpoint Mapping (MVC `[ApiController]`)
 
 Create `<FeatureName>Endpoint.cs` in `<Module>.Presentation/Endpoints/`:
 
 ```csharp
 using MediatR;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using UniversityErp.Modules.<Module>.Application.Features.<FeatureName>;
+using Microsoft.AspNetCore.Mvc;
+using <Module>.Application.Features.<FeatureName>;
 
-namespace UniversityErp.Modules.<Module>.Presentation.Endpoints;
+namespace <Module>.Presentation.Endpoints;
 
-public static class <FeatureName>Endpoint
+[ApiController]
+[Route("api/v1/<module-slug>/<feature-slug>")]
+public sealed class <FeatureName>Endpoint : ControllerBase
 {
-    public static IEndpointRouteBuilder Map<FeatureName>Endpoint(this IEndpointRouteBuilder endpoints)
-    {
-        endpoints.MapPost("/api/v1/<module-slug>/<feature-slug>", async (
-            <FeatureName>Command command, 
-            ISender sender, 
-            CancellationToken ct) =>
-        {
-            var result = await sender.Send(command, ct);
-            return result.IsSuccess 
-                ? Results.Ok(result.Value) 
-                : Results.BadRequest(result.Error);
-        })
-        .WithName("<FeatureName>")
-        .WithTags("<Module>")
-        .RequireAuthorization("<Module>Policy");
+    private readonly ISender _sender;
 
-        return endpoints;
+    public <FeatureName>Endpoint(ISender sender) => _sender = sender;
+
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Execute(
+        [FromBody] <FeatureName>Command command,
+        CancellationToken ct)
+    {
+        var result = await _sender.Send(command, ct);
+        if (result.IsFailure)
+        {
+            return result.Error.Code.EndsWith(".NotFound", StringComparison.Ordinal)
+                ? NotFound(new { code = result.Error.Code, message = result.Error.Description })
+                : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
+
+        return Ok(result.Value);
     }
 }
 ```
+
+### Mandatory Host-Wiring & Test Checklist
+1. Register module Application & Infrastructure in `Bootstrap/UniversityErp.Api/ModuleRegistration/<Cluster>ModulesRegistration.cs`.
+2. Ensure `<Module>.Presentation` is added via `.AddApplicationPart(...)` **once** in `Bootstrap/UniversityErp.Api/Program.cs`.
+3. Verify RBAC policy coverage in `Bootstrap/UniversityErp.Api/Middleware/ModuleAuthorizationConvention.cs`.
+4. Add idempotent PostgreSQL DDL in `Bootstrap/UniversityErp.Migrator/Program.cs` (and EF migration/config).
+5. Ensure `<Module>.Tests.csproj` references `Microsoft.EntityFrameworkCore.InMemory` (`10.0.10`) for InMemory regression tests and `<Module>.Presentation.csproj` for controller tests.
 
 ---
 
@@ -162,11 +177,11 @@ Create in `<Module>.Tests/Unit/Application/<FeatureName>CommandHandlerTests.cs`:
 ```csharp
 using FluentAssertions;
 using NSubstitute;
-using UniversityErp.Modules.<Module>.Application.Abstractions;
-using UniversityErp.Modules.<Module>.Application.Features.<FeatureName>;
+using <Module>.Application.Abstractions;
+using <Module>.Application.Features.<FeatureName>;
 using Xunit;
 
-namespace UniversityErp.Modules.<Module>.Tests.Unit.Application;
+namespace <Module>.Tests.Unit.Application;
 
 public class <FeatureName>CommandHandlerTests
 {
@@ -184,7 +199,7 @@ public class <FeatureName>CommandHandlerTests
         // Arrange
         var command = new <FeatureName>Command(Guid.NewGuid(), "Test", 100);
         _repository.GetByIdAsync(command.AggregateId, Arg.Any<CancellationToken>())
-            .Returns((AggregateRoot)null!);
+            .Returns((AggregateRoot?)null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

@@ -5,9 +5,10 @@ This document establishes the mandatory architectural rules for developing, rout
 ---
 
 ## 1. Zero Raw HTTP Imports (Rule 4 Enforcement)
-- **Portals MUST NEVER import `axios` or call raw `fetch()` directly**.
+- **Portals (`apps/**`) AND shared clients (`libs/api-clients/**`) MUST NEVER import raw `axios` or call raw `fetch()` directly**.
 - All network interactions must flow through `@university-erp/api-clients`:
-  - Use typed domain clients (`admissionsApi`, `identityApi`, `financeApi`, etc.) or the authenticated [`apiClient`](file:///d:/University-ERP/University-ERP-Frontend/libs/api-clients/apiClient.ts).
+  - Use typed domain clients (`admissionsApi`, `identityApi`, `financeApi`, etc.) or the authenticated [`apiClient`](file:///d:/University-ERP/University-ERP-Frontend/libs/api-clients/apiClient.ts) (which sets `baseURL: '/api/v1'` — **never** prefix relative paths with `/api/v1/` or `/api/`).
+  - Never implement `localStorage`-only fake API clients (e.g., `interviewsApi.ts`).
   - Calling raw `axios.get` or `axios.post` bypasses the global JWT Authorization interceptor (`global_identity_token`) and breaks central observability.
 
 ---
@@ -16,7 +17,8 @@ This document establishes the mandatory architectural rules for developing, rout
 - Every directory under `apps/<portal-name>/src/features/<FeatureName>/` must be actively integrated into the application:
   1. **Route Mapping**: Registered in `src/shell/Routing.tsx`.
   2. **Navigation Accessibility**: Linked via `AppShell.tsx`, sidebar navigation, or an authenticated parent route.
-  3. **No Dead Scaffolding**: Unmounted or dormant features must either be wired into the router or cleanly deprecated; never leave disconnected slices on disk.
+  3. **No Dead Scaffolding**: Unmounted or dormant features must either be wired into the router or cleanly deprecated; never leave disconnected slices, `.bak` backup files, or router `<Stub />` placeholders masking existing `.page.tsx` implementations.
+  4. **Sidebar & Route Parity**: Verify every sidebar link in `AppShell.tsx` matches a registered path in `Routing.tsx` (no 404 nav items).
 
 ---
 
@@ -42,12 +44,14 @@ This document establishes the mandatory architectural rules for developing, rout
   }
   ```
 - Errors must propagate to TanStack Query so that `<QueryErrorResetBoundary>`, error toasts, or retry handlers can react appropriately.
+- **No Empty-Result Mock Fallbacks or Hardcoded KPIs**: Never replace empty live arrays with fake records (`safeRecords.length > 0 ? safeRecords : [fakeRows]`) or hardcode KPI totals (`$2,840,000`, `412`). Render `<EmptyState>` and compute KPIs directly from live API data.
 
 ---
 
 ## 5. No Unsafe SDK Casts (`(api as any)`)
 - Avoid bypassing TypeScript contracts with `(someApi as any).nonExistentMethod?.() ?? []`.
 - If an endpoint or method is needed by a frontend portal, implement and export the strongly typed method inside `libs/api-clients/` before consuming it in the portal.
+- Verify exact backend JSON camelCase DTO keys (e.g., `id` vs `payrollId`, `requiredDocuments` vs `missingPrerequisites`) and confirm backend controllers unwrap `Ok(result.Value)` instead of returning raw `Result<T>`.
 
 ---
 

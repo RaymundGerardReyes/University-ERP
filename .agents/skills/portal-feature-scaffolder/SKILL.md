@@ -65,6 +65,7 @@ export interface Create[FeatureName]Payload {
 ```
 
 ### B. `<FeatureName>.api.ts`
+> **Important**: `apiClient` sets `baseURL: '/api/v1'`. **Never** prefix paths with `/api/v1/` or `/api/`.
 ```ts
 import { apiClient } from '@university-erp/api-clients';
 import { [FeatureName]Item, Create[FeatureName]Payload } from './[FeatureName].types';
@@ -143,27 +144,40 @@ export const [FeatureName]Page: React.FC = () => {
         }
       />
       <Card>
-        <Table
-          data={items || []}
-          columns={[
-            { key: 'code', title: 'Code' },
-            { key: 'name', title: 'Name' },
-            {
-              key: 'status',
-              title: 'Status',
-              render: (row) => (
-                <Badge variant={row.status === 'Active' ? 'success' : 'neutral'}>
-                  {row.status}
-                </Badge>
-              ),
-            },
-          ]}
-        />
+        <Table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(items || []).map((row) => (
+              <tr key={row.id}>
+                <td>{row.code}</td>
+                <td>{row.name}</td>
+                <td>
+                  <Badge colorScheme={row.status === 'Active' ? 'success' : 'neutral'}>
+                    {row.status}
+                  </Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       </Card>
     </div>
   );
 };
 ```
+
+### Post-Scaffold Checklist
+1. Register the route in `apps/<portal-name>/src/shell/Routing.tsx`.
+2. Add a matching navigation link in `apps/<portal-name>/src/shell/AppShell.tsx`.
+3. Verify every API endpoint path and camelCase JSON DTO key (e.g., `id` vs `payrollId`) matches the live backend controller.
+4. Import `@university-erp/ui-kit/styles.css` in `src/main.tsx` (never cross-import another app's `theme.css`).
+5. Add real-page assertions (data + interactions) in `tests/Unit/<portal-name>/<FeatureName>.unit.test.tsx` (and `tests/Regression/` for bug fixes).
 
 ---
 

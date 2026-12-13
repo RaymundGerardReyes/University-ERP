@@ -26,9 +26,16 @@ npx vitest --version
 
 ## 2. Test Execution Commands
 
-### Run Full Test Suite (All 276 Test Files)
+### Run Full Test Suite (Unit & Regression)
 ```powershell
 npx vitest run tests/Unit
+npx vitest run tests/Regression
+```
+
+### Fast Active Regression Runner (`.scripts/erp-flow.sh` in Git Bash)
+```bash
+source .scripts/erp-flow.sh
+run_vitest_active_regression
 ```
 
 ### Run Tests for a Specific Portal
@@ -125,6 +132,14 @@ npx vitest tests/Unit/admissions-portal/AdmissionCases.unit.test.tsx
   ```tsx
   expect(screen.getByRole('button', { name: /accept/i })).toBeInTheDocument();
   ```
+
+### Pattern 5: `localStorage is not defined` in Node / Vitest
+- **Root Cause**: Shared clients (`apiClient.ts`) or hooks read `localStorage` without guarding environments where it is undefined.
+- **Resolution**:
+  Always guard with `typeof localStorage !== 'undefined' ? localStorage.getItem(...) : null`.
+
+### Pattern 6: Rejecting False-Confidence Tests
+- Before accepting green test counts, verify the test **imports the real page component**, asserts rendered domain data / interactions (not `expect(true).toBe(true)`, `queryBy(...).toBeNull()`, or `expect(container).toBeDefined()` alone).
 
 ---
 
