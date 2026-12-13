@@ -16,4 +16,11 @@ export interface ProcessCashPaymentPayload {
   transactionToken: string;
   referenceId: string;
   amount: number;
+  remarks?: string;
+}
+
+export interface ProcessCashPaymentResponse {
+  success: boolean;
+  transactionId: string;
+  status: string;
 }

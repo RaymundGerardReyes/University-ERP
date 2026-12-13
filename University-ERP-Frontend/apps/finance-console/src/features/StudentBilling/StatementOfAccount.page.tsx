@@ -13,6 +13,7 @@ export const StatementOfAccountPage: React.FC = () => {
   const [adjustType, setAdjustType] = useState<'DEBIT' | 'CREDIT'>('CREDIT');
   const [adjustAmount, setAdjustAmount] = useState<number>(0);
   const [adjustReason, setAdjustReason] = useState('');
+  const [adjustError, setAdjustError] = useState<string | null>(null);
 
   const summaries = toSafeArray<StudentAccountSummary>(rawSummaries);
 
@@ -33,18 +34,30 @@ export const StatementOfAccountPage: React.FC = () => {
     setAdjustAmount(0);
     setAdjustReason('');
     setAdjustType('CREDIT');
+    setAdjustError(null);
     setIsAdjustModalOpen(true);
   };
 
   const handleConfirmAdjust = async () => {
     if (!selectedStudentId || adjustAmount <= 0) return;
-    await postAdjustment({
-      studentId: selectedStudentId,
-      amount: adjustAmount,
-      reason: adjustReason,
-      type: adjustType,
-    });
-    setIsAdjustModalOpen(false);
+    setAdjustError(null);
+    try {
+      await postAdjustment({
+        studentId: selectedStudentId,
+        amount: adjustAmount,
+        reason: adjustReason,
+        type: adjustType,
+      });
+      setIsAdjustModalOpen(false);
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'Failed to post adjustment.';
+      setAdjustError(message);
+    }
   };
 
   const getClearanceBadge = (status?: string) => {
@@ -277,9 +290,20 @@ export const StatementOfAccountPage: React.FC = () => {
       </div>
 
       {/* Manual Adjustment Modal */}
-      <Modal isOpen={isAdjustModalOpen} onClose={() => setIsAdjustModalOpen(false)}>
+      <Modal
+        isOpen={isAdjustModalOpen}
+        onClose={() => {
+          setAdjustError(null);
+          setIsAdjustModalOpen(false);
+        }}
+      >
         <div className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900">Post Manual Ledger Adjustment</h3>
+          {adjustError && (
+            <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded text-sm">
+              {adjustError}
+            </div>
+          )}
           <p className="text-sm text-gray-600">
             Apply a manual debit or credit adjustment to <strong className="text-gray-900">{activeStudent?.studentName}</strong>'s ledger account.
           </p>
@@ -326,7 +350,15 @@ export const StatementOfAccountPage: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2 pt-4">
-            <Button variant="secondary" onClick={() => setIsAdjustModalOpen(false)}>Cancel</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setAdjustError(null);
+                setIsAdjustModalOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
             <Button variant="primary" onClick={handleConfirmAdjust} disabled={isAdjusting || adjustAmount <= 0}>
               {isAdjusting ? 'Posting...' : 'Post Adjustment to Ledger'}
             </Button>

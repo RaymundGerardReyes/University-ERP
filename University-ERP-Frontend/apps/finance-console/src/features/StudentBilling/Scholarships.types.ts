@@ -50,7 +50,8 @@ export interface ApplyGrantPayload {
   grantId: string;
   studentId: string;
   amount: number;
-  semester: string;
+  grantType: string;
+  semester?: string;
 }
 
 export interface ScholarshipSummaryDto {

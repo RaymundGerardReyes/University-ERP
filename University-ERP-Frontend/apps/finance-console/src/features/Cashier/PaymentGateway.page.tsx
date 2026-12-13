@@ -10,9 +10,10 @@ export const CashierPage: React.FC = () => {
   const processMutation = useProcessCashPayment();
 
   const [searchToken, setSearchToken] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('PENDING');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED' | 'CANCELLED'>('PENDING');
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
   // Safe fallback to an empty array while loading or if data is undefined
   const transactions: CashierTransactionDto[] = toSafeArray<CashierTransactionDto>(rawTransactions);
@@ -34,18 +35,29 @@ export const CashierPage: React.FC = () => {
   // Payment Submission Handler
   const handleProcessPayment = async () => {
     if (!activeTransaction) return;
+    setErrorNotice(null);
+    setSuccessNotice(null);
     try {
       // Mutate the real backend
-      await processMutation.mutateAsync({
+      const result = await processMutation.mutateAsync({
         transactionToken: activeTransaction.transactionToken,
         referenceId: activeTransaction.referenceId,
         amount: activeTransaction.amount
       });
-      
-      setSuccessNotice(`Payment of $${Number(activeTransaction.amount ?? 0).toFixed(2)} received from ${activeTransaction.payerName}.`);
+
+      const txnId = result?.transactionId || activeTransaction.transactionToken;
+      setSuccessNotice(
+        `Payment of $${Number(activeTransaction.amount ?? 0).toFixed(2)} received from ${activeTransaction.payerName}. Transaction ID: ${txnId}.`
+      );
       setTimeout(() => setSuccessNotice(null), 5000);
     } catch (err: any) {
-      alert(`Transaction failed: ${err?.message || 'System offline.'}`);
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'System offline.';
+      setErrorNotice(`Transaction failed: ${message}`);
     }
   };
 
@@ -89,18 +101,40 @@ export const CashierPage: React.FC = () => {
       />
 
       {successNotice && (
-        <div style={{
-          padding: 'var(--space-4)',
-          marginBottom: 'var(--space-6)',
-          background: 'var(--success-bg)',
-          border: '1px solid var(--success-border)',
-          borderRadius: 'var(--radius-md)',
-          color: 'var(--success-text)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--space-3)'
-        }}>
+        <div
+          role="status"
+          style={{
+            padding: 'var(--space-4)',
+            marginBottom: 'var(--space-6)',
+            background: 'var(--success-bg)',
+            border: '1px solid var(--success-border)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--success-text)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--space-3)'
+          }}
+        >
           {successNotice}
+        </div>
+      )}
+
+      {errorNotice && (
+        <div
+          role="alert"
+          style={{
+            padding: 'var(--space-4)',
+            marginBottom: 'var(--space-6)',
+            background: 'var(--danger-bg)',
+            border: '1px solid var(--danger-border)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--danger-text)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--space-3)'
+          }}
+        >
+          {errorNotice}
         </div>
       )}
 
@@ -126,7 +160,7 @@ export const CashierPage: React.FC = () => {
                 />
               </div>
               <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                {(['ALL', 'PENDING', 'COMPLETED'] as const).map(tab => (
+                {(['ALL', 'PENDING', 'COMPLETED', 'CANCELLED'] as const).map(tab => (
                   <Button
                     key={tab}
                     variant={statusFilter === tab ? 'primary' : 'outline'}
@@ -174,7 +208,10 @@ export const CashierPage: React.FC = () => {
                           cursor: 'pointer',
                           background: isSelected ? 'var(--bg-active, rgba(59, 130, 246, 0.1))' : 'transparent'
                         }}
-                        onClick={() => setSelectedToken(txn.transactionToken)}
+                        onClick={() => {
+                          setErrorNotice(null);
+                          setSelectedToken(txn.transactionToken);
+                        }}
                       >
                         <td style={{ fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 600 }}>
                           {txn.transactionToken}
@@ -187,7 +224,7 @@ export const CashierPage: React.FC = () => {
                           ${Number(txn.amount ?? 0).toFixed(2)}
                         </td>
                         <td>
-                          <Badge colorScheme={txn.status === 'COMPLETED' ? 'success' : 'warning'}>
+                          <Badge colorScheme={txn.status === 'COMPLETED' ? 'success' : (txn.status === 'CANCELLED' ? 'danger' : 'warning')}>
                             {txn.status}
                           </Badge>
                         </td>
@@ -197,10 +234,11 @@ export const CashierPage: React.FC = () => {
                             variant={isSelected ? 'primary' : 'outline'}
                             onClick={(e) => {
                               e.stopPropagation();
+                              setErrorNotice(null);
                               setSelectedToken(txn.transactionToken);
                             }}
                           >
-                            {txn.status === 'COMPLETED' ? 'View' : 'Process'}
+                            {txn.status === 'COMPLETED' ? 'View' : (txn.status === 'CANCELLED' ? 'Inspect' : 'Process')}
                           </Button>
                         </td>
                       </tr>
@@ -220,13 +258,17 @@ export const CashierPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-6)' }}>
               <div>
                 <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
-                  {activeTransaction.status === 'COMPLETED' ? 'Official Receipt' : 'Pending Payment'}
+                  {activeTransaction.status === 'COMPLETED'
+                    ? 'Official Receipt'
+                    : activeTransaction.status === 'CANCELLED'
+                    ? 'Cancelled Transaction'
+                    : 'Pending Payment'}
                 </span>
                 <h3 style={{ margin: 'var(--space-1) 0 0 0', color: 'var(--text-primary)' }}>
                   {activeTransaction.transactionToken}
                 </h3>
               </div>
-              <Badge colorScheme={activeTransaction.status === 'COMPLETED' ? 'success' : 'warning'}>
+              <Badge colorScheme={activeTransaction.status === 'COMPLETED' ? 'success' : (activeTransaction.status === 'CANCELLED' ? 'danger' : 'warning')}>
                 {activeTransaction.status}
               </Badge>
             </div>
@@ -291,7 +333,7 @@ export const CashierPage: React.FC = () => {
               >
                 {processMutation.isPending ? 'Processing with Server...' : 'Confirm Cash Received'}
               </Button>
-            ) : (
+            ) : activeTransaction.status === 'COMPLETED' ? (
               <Button
                 variant="outline"
                 style={{ width: '100%', padding: 'var(--space-3)', borderColor: 'var(--brand-primary)', color: 'var(--brand-primary)' }}
@@ -299,6 +341,21 @@ export const CashierPage: React.FC = () => {
               >
                 Print Official Receipt
               </Button>
+            ) : (
+              <div
+                style={{
+                  padding: 'var(--space-3)',
+                  background: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--danger-text)',
+                  textAlign: 'center',
+                  fontSize: '0.875rem',
+                  fontWeight: 600
+                }}
+              >
+                Transaction Cancelled — Official receipt printing is disabled.
+              </div>
             )}
 
           </Card>

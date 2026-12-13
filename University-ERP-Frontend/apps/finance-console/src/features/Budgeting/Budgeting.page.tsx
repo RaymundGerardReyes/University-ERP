@@ -16,6 +16,7 @@ export const BudgetingPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
   const [selectedBudgetId, setSelectedBudgetId] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   
   const [formData, setFormData] = useState<CreateBudgetPayload>({
     departmentCode: '',
@@ -38,6 +39,7 @@ export const BudgetingPage: React.FC = () => {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.departmentCode || !formData.departmentName || formData.allocatedAmount <= 0) return;
+    setCreateError(null);
     try {
       await createMutation.mutateAsync(formData);
       setIsModalOpen(false);
@@ -48,7 +50,13 @@ export const BudgetingPage: React.FC = () => {
         allocatedAmount: 0
       });
     } catch (err: any) {
-      alert(`Allocation failed: ${err?.message || 'Server error'}`);
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'Server error';
+      setCreateError(`Allocation failed: ${message}`);
     }
   };
 
@@ -58,7 +66,13 @@ export const BudgetingPage: React.FC = () => {
         title="Budgeting & Fiscal Allocation"
         subtitle="Manage departmental budgets, monitor line-item expenditures, and analyze variance."
         action={
-          <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setCreateError(null);
+              setIsModalOpen(true);
+            }}
+          >
             Add Department Allocation
           </Button>
         }
@@ -273,8 +287,30 @@ export const BudgetingPage: React.FC = () => {
 
       {/* Add Allocation Modal */}
       {isModalOpen && (
-        <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setCreateError(null);
+            setIsModalOpen(false);
+          }}
+        >
           <h2 style={{ marginTop: 0, marginBottom: 'var(--space-4)' }}>Add Department Budget</h2>
+          {createError && (
+            <div
+              role="alert"
+              style={{
+                padding: 'var(--space-3)',
+                marginBottom: 'var(--space-4)',
+                background: 'var(--danger-bg)',
+                border: '1px solid var(--danger-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--danger-text)',
+                fontSize: '0.875rem'
+              }}
+            >
+              {createError}
+            </div>
+          )}
           <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
             <div>
               <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontWeight: 600 }}>Department Code</label>
@@ -305,7 +341,16 @@ export const BudgetingPage: React.FC = () => {
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)', marginTop: 'var(--space-4)' }}>
-              <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => {
+                  setCreateError(null);
+                  setIsModalOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
               <Button variant="primary" type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? 'Saving...' : 'Create Allocation'}
               </Button>

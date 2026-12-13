@@ -3,6 +3,17 @@ import { Badge, Card, PageHeader, Table } from '@university-erp/ui-kit';
 import { useStudentBillings } from './StudentBilling.hooks';
 import { toSafeArray } from '../../utils/arrayUtils';
 
+function getBillingStatusColorScheme(status?: string): 'success' | 'warning' | 'danger' {
+    const normalized = (status || '').trim().toUpperCase();
+    if (normalized === 'PAID' || normalized === 'FULLYPAID' || normalized === 'CLEARED') {
+        return 'success';
+    }
+    if (normalized === 'PARTIAL' || normalized === 'PARTIALLYPAID') {
+        return 'warning';
+    }
+    return 'danger';
+}
+
 export const StudentBillingPage: React.FC = () => {
     const { data: rawBillings, isLoading, isError } = useStudentBillings();
     const billings = toSafeArray(rawBillings);
@@ -60,10 +71,7 @@ export const StudentBillingPage: React.FC = () => {
                                           ${Number(billing.outstandingBalance ?? 0).toFixed(2)}
                                       </td>
                                       <td>
-                                          <Badge colorScheme={
-                                              billing.status === 'PAID' ? 'success' : 
-                                              (billing.status === 'PARTIAL' ? 'warning' : 'danger')
-                                          }>
+                                          <Badge colorScheme={getBillingStatusColorScheme(billing.status)}>
                                               {billing.status}
                                           </Badge>
                                       </td>

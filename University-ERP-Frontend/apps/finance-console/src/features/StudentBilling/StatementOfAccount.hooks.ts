@@ -34,6 +34,7 @@ export const useStatementOfAccount = (selectedStudentId?: string) => {
     isDetailLoading: detailQuery.isLoading,
     postAdjustment: adjustMutation.mutateAsync,
     isAdjusting: adjustMutation.isPending,
+    adjustError: adjustMutation.error,
   };
 };
 

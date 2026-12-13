@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Badge, Button, Card, FormInput, Modal, PageHeader, Table } from '@university-erp/ui-kit';
+import { Badge, Button, Card, EmptyState, FormInput, Modal, PageHeader, Table } from '@university-erp/ui-kit';
 import { useGeneratePayslip, usePayrollRecords } from './Payroll.hooks';
 import { GeneratePayslipPayload, PayrollRecordDto } from './Payroll.types';
 import { toSafeArray } from '../../utils/arrayUtils';
@@ -42,11 +42,8 @@ export const PayrollPage: React.FC = () => {
   const calculatedNet = Number(formData.basicSalary) + Number(formData.allowances) - Number(formData.deductions);
 
   const safeRecords = toSafeArray<PayrollRecordDto>(records);
-  const displayRecords = safeRecords.length > 0 ? safeRecords : [
-    { payrollId: 'PAY-2026-101', employeeId: 'FAC-ENG-001', employeeName: 'Dr. Alan Turing', department: 'Computer Science', payPeriod: 'Aug 2026', basicSalary: 7500, allowances: 800, deductions: 1200, netPay: 7100, status: 'DISBURSED' },
-    { payrollId: 'PAY-2026-102', employeeId: 'FAC-ENG-002', employeeName: 'Dr. Ada Lovelace', department: 'Computer Science', payPeriod: 'Aug 2026', basicSalary: 8200, allowances: 950, deductions: 1350, netPay: 7800, status: 'DISBURSED' },
-    { payrollId: 'PAY-2026-103', employeeId: 'STAFF-ADM-044', employeeName: 'Sarah Jenkins', department: 'Registrar Office', payPeriod: 'Aug 2026', basicSalary: 4200, allowances: 300, deductions: 650, netPay: 3850, status: 'PROCESSED' }
-  ];
+  const totalDisbursed = safeRecords.reduce((sum, r) => sum + Number(r.netPay || 0), 0);
+  const uniqueEmployees = new Set(safeRecords.map((r) => r.employeeId)).size;
 
   return (
     <div className="fade-in">
@@ -74,46 +71,58 @@ export const PayrollPage: React.FC = () => {
         </Card>
         <Card>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Payroll Disbursed</span>
-          <h2 style={{ margin: 'var(--space-2) 0 0 0', color: 'var(--brand-primary)' }}>$2,840,000</h2>
+          <h2 style={{ margin: 'var(--space-2) 0 0 0', color: 'var(--brand-primary)' }}>${totalDisbursed.toLocaleString()}</h2>
         </Card>
         <Card>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Active Employees</span>
-          <h2 style={{ margin: 'var(--space-2) 0 0 0', color: 'var(--success-text)' }}>412</h2>
+          <h2 style={{ margin: 'var(--space-2) 0 0 0', color: 'var(--success-text)' }}>{uniqueEmployees}</h2>
         </Card>
       </div>
 
       {/* Records Table */}
       <Card>
-        <Table>
-          <thead>
-            <tr>
-              <th>Payroll ID</th>
-              <th>Employee ID</th>
-              <th>Name</th>
-              <th>Department</th>
-              <th>Basic Salary</th>
-              <th>Net Pay</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayRecords.map((r: any) => (
-              <tr key={r.payrollId}>
-                <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.payrollId}</td>
-                <td>{r.employeeId}</td>
-                <td style={{ fontWeight: 600 }}>{r.employeeName}</td>
-                <td>{r.department}</td>
-                <td>${r.basicSalary.toLocaleString()}</td>
-                <td style={{ color: 'var(--success-text)', fontWeight: 700 }}>${r.netPay.toLocaleString()}</td>
-                <td>
-                  <Badge colorScheme={r.status === 'DISBURSED' ? 'success' : 'warning'}>
-                    {r.status}
-                  </Badge>
-                </td>
+        {isLoading ? (
+          <div style={{ padding: 'var(--space-4)', color: 'var(--text-secondary)' }}>Loading payroll records...</div>
+        ) : safeRecords.length === 0 ? (
+          <EmptyState
+            title="No Payroll Records"
+            description={`No payslips have been generated for ${currentPeriod} yet.`}
+          />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <th>Payroll ID</th>
+                <th>Employee ID</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Basic Salary</th>
+                <th>Net Pay</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </Table>
+            </thead>
+            <tbody>
+              {safeRecords.map((r: any) => {
+                const rowId = r.payrollId ?? r.id;
+                return (
+                  <tr key={rowId}>
+                    <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{rowId}</td>
+                    <td>{r.employeeId}</td>
+                    <td style={{ fontWeight: 600 }}>{r.employeeName}</td>
+                    <td>{r.department}</td>
+                    <td>${Number(r.basicSalary ?? 0).toLocaleString()}</td>
+                    <td style={{ color: 'var(--success-text)', fontWeight: 700 }}>${Number(r.netPay ?? 0).toLocaleString()}</td>
+                    <td>
+                      <Badge colorScheme={r.status === 'DISBURSED' ? 'success' : 'warning'}>
+                        {r.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
       </Card>
 
       {/* Generate Payslip Modal */}

@@ -1,5 +1,5 @@
 import { apiClient } from '@university-erp/api-clients';
-import { CashierTransactionDto, ProcessCashPaymentPayload } from './Cashier.types';
+import { CashierTransactionDto, ProcessCashPaymentPayload, ProcessCashPaymentResponse } from './Cashier.types';
 import { toSafeArray } from '../../utils/arrayUtils';
 
 export const paymentGatewayApi = {
@@ -8,8 +8,9 @@ export const paymentGatewayApi = {
     return toSafeArray<CashierTransactionDto>(response.data);
   },
 
-  processPayment: async (payload: ProcessCashPaymentPayload): Promise<void> => {
-    await apiClient.post('/finance/cashier/process', payload);
+  processPayment: async (payload: ProcessCashPaymentPayload): Promise<ProcessCashPaymentResponse> => {
+    const response = await apiClient.post<ProcessCashPaymentResponse>('/finance/cashier/process', payload);
+    return response.data;
   }
 };
 

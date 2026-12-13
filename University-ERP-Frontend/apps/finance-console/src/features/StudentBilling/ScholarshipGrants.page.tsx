@@ -15,6 +15,7 @@ export const ScholarshipGrantsPage: React.FC = () => {
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const filteredApplications = applications.filter(
     (app) =>
@@ -27,29 +28,55 @@ export const ScholarshipGrantsPage: React.FC = () => {
 
   const handleOpenApprove = (app: GrantApplication) => {
     setSelectedApp(app);
+    setActionError(null);
+    const tuition = Number(app.tuitionFeeTotal ?? 0);
+    const discVal = Number(app.discountValue ?? 0);
     setDiscountOverride(
-      app.appliedDiscountAmount ||
-        (app.discountType === 'PERCENTAGE' ? (app.tuitionFeeTotal * app.discountValue) / 100 : app.discountValue)
+      Number(app.appliedDiscountAmount ?? 0) ||
+        (app.discountType === 'PERCENTAGE' ? (tuition * discVal) / 100 : discVal)
     );
     setIsApproveModalOpen(true);
   };
 
   const handleOpenReject = (app: GrantApplication) => {
     setSelectedApp(app);
+    setActionError(null);
     setRejectReason('');
     setIsRejectModalOpen(true);
   };
 
   const handleConfirmApprove = async () => {
     if (!activeApp) return;
-    await approveApplication({ applicationId: activeApp.id, approvedDiscountAmount: discountOverride });
-    setIsApproveModalOpen(false);
+    setActionError(null);
+    try {
+      await approveApplication({ applicationId: activeApp.id, approvedDiscountAmount: discountOverride });
+      setIsApproveModalOpen(false);
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'Failed to approve scholarship application.';
+      setActionError(message);
+    }
   };
 
   const handleConfirmReject = async () => {
     if (!activeApp) return;
-    await rejectApplication({ applicationId: activeApp.id, reason: rejectReason });
-    setIsRejectModalOpen(false);
+    setActionError(null);
+    try {
+      await rejectApplication({ applicationId: activeApp.id, reason: rejectReason });
+      setIsRejectModalOpen(false);
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'Failed to reject scholarship application.';
+      setActionError(message);
+    }
   };
 
   const getStatusBadge = (status: GrantApplication['status']) => {
@@ -107,12 +134,18 @@ export const ScholarshipGrantsPage: React.FC = () => {
             ₱
             {applications
               .filter((a) => a.status === 'APPROVED')
-              .reduce((sum, a) => sum + (a.appliedDiscountAmount || 0), 0)
+              .reduce((sum, a) => sum + Number(a.appliedDiscountAmount ?? 0), 0)
               .toLocaleString()}
           </div>
           <div className="text-xs text-gray-500 mt-1">Applied to student tuition</div>
         </Card>
       </div>
+
+      {actionError && !isApproveModalOpen && !isRejectModalOpen && (
+        <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded text-sm">
+          {actionError}
+        </div>
+      )}
 
       {/* Two-Column Workbench Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -154,7 +187,7 @@ export const ScholarshipGrantsPage: React.FC = () => {
                         <div className="text-sm font-medium text-gray-800">{app.schemeName}</div>
                         <div className="text-xs text-gray-400">{app.sponsor}</div>
                       </td>
-                      <td className="font-mono font-bold text-gray-700">{app.gpa.toFixed(2)}</td>
+                      <td className="font-mono font-bold text-gray-700">{Number(app.gpa ?? 0).toFixed(2)}</td>
                       <td>{getStatusBadge(app.status)}</td>
                       <td>
                         <Button
@@ -203,16 +236,16 @@ export const ScholarshipGrantsPage: React.FC = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Enrolled Units / Tuition:</span>
-                    <span className="font-mono text-gray-900">{activeApp.enrolledUnits} Units (₱{activeApp.tuitionFeeTotal.toLocaleString()})</span>
+                    <span className="font-mono text-gray-900">{Number(activeApp.enrolledUnits ?? 0)} Units (₱{Number(activeApp.tuitionFeeTotal ?? 0).toLocaleString()})</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Verified GPA:</span>
-                    <span className="font-mono font-bold text-emerald-600">{activeApp.gpa.toFixed(2)}</span>
+                    <span className="font-mono font-bold text-emerald-600">{Number(activeApp.gpa ?? 0).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Calculated Subsidy:</span>
                     <span className="font-mono font-bold text-purple-600">
-                      ₱{(activeApp.appliedDiscountAmount || (activeApp.discountType === 'PERCENTAGE' ? (activeApp.tuitionFeeTotal * activeApp.discountValue) / 100 : activeApp.discountValue)).toLocaleString()}
+                      ₱{(Number(activeApp.appliedDiscountAmount ?? 0) || (activeApp.discountType === 'PERCENTAGE' ? (Number(activeApp.tuitionFeeTotal ?? 0) * Number(activeApp.discountValue ?? 0)) / 100 : Number(activeApp.discountValue ?? 0))).toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -251,9 +284,20 @@ export const ScholarshipGrantsPage: React.FC = () => {
       </div>
 
       {/* Approve Modal */}
-      <Modal isOpen={isApproveModalOpen} onClose={() => setIsApproveModalOpen(false)}>
+      <Modal
+        isOpen={isApproveModalOpen}
+        onClose={() => {
+          setActionError(null);
+          setIsApproveModalOpen(false);
+        }}
+      >
         <div className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900">Approve Scholarship Grant</h3>
+          {actionError && (
+            <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded text-sm">
+              {actionError}
+            </div>
+          )}
           <p className="text-sm text-gray-600">
             Confirm subsidy application for <strong className="text-gray-900">{activeApp?.studentName}</strong> under scheme <strong className="text-gray-900">{activeApp?.schemeName}</strong>.
           </p>
@@ -266,7 +310,15 @@ export const ScholarshipGrantsPage: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2 pt-4">
-            <Button variant="secondary" onClick={() => setIsApproveModalOpen(false)}>Cancel</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setActionError(null);
+                setIsApproveModalOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
             <Button variant="primary" onClick={handleConfirmApprove} disabled={isProcessing}>
               {isProcessing ? 'Approving...' : 'Confirm Grant Approval'}
             </Button>
@@ -275,9 +327,20 @@ export const ScholarshipGrantsPage: React.FC = () => {
       </Modal>
 
       {/* Reject Modal */}
-      <Modal isOpen={isRejectModalOpen} onClose={() => setIsRejectModalOpen(false)}>
+      <Modal
+        isOpen={isRejectModalOpen}
+        onClose={() => {
+          setActionError(null);
+          setIsRejectModalOpen(false);
+        }}
+      >
         <div className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900">Deny Scholarship Application</h3>
+          {actionError && (
+            <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded text-sm">
+              {actionError}
+            </div>
+          )}
           <p className="text-sm text-gray-600">
             Specify the reason for rejecting <strong className="text-gray-900">{activeApp?.studentName}</strong>'s grant application.
           </p>
@@ -290,7 +353,15 @@ export const ScholarshipGrantsPage: React.FC = () => {
             />
           </div>
           <div className="flex justify-end gap-2 pt-4">
-            <Button variant="secondary" onClick={() => setIsRejectModalOpen(false)}>Cancel</Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setActionError(null);
+                setIsRejectModalOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
             <Button variant="danger" onClick={handleConfirmReject} disabled={isProcessing}>
               {isProcessing ? 'Rejecting...' : 'Confirm Rejection'}
             </Button>

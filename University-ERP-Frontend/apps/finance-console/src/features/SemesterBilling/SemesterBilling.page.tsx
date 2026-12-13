@@ -1,14 +1,33 @@
 import { Badge, Button, Card, PageHeader, Table } from '@university-erp/ui-kit';
-import React from 'react';
+import React, { useState } from 'react';
 import { useFinalizeAssessment, usePendingAssessments } from './SemesterBilling.hooks';
 import { SemesterAssessmentDto } from './SemesterBilling.types';
 import { toSafeArray } from '../../utils/arrayUtils';
 
 export const SemesterBillingPage: React.FC = () => {
     const currentTermId = "TERM-FALL-2026";
-    const { data: rawAssessments, isLoading } = usePendingAssessments(currentTermId);
+    const { data: rawAssessments, isLoading, isError } = usePendingAssessments(currentTermId);
     const assessments: SemesterAssessmentDto[] = toSafeArray<SemesterAssessmentDto>(rawAssessments);
     const finalizeMutation = useFinalizeAssessment();
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+    const handleFinalize = async (assessmentId: string) => {
+        setActionError(null);
+        setActionSuccess(null);
+        try {
+            const invoice = await finalizeMutation.mutateAsync(assessmentId);
+            setActionSuccess(`Assessment finalized. Invoice ${invoice?.invoiceId ?? ''} (${invoice?.status ?? 'UNPAID'}) generated.`);
+        } catch (err: any) {
+            const message =
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                err?.response?.data?.title ||
+                err?.message ||
+                'Failed to finalize assessment.';
+            setActionError(message);
+        }
+    };
 
     return (
         <div className="fade-in">
@@ -17,8 +36,46 @@ export const SemesterBillingPage: React.FC = () => {
                 subtitle="Review and finalize tuition assessments for enrolled students to generate invoices."
             />
 
+            {actionError && (
+              <div
+                role="alert"
+                style={{
+                  padding: 'var(--space-3)',
+                  marginBottom: 'var(--space-4)',
+                  background: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--danger-text)',
+                  fontSize: '0.875rem'
+                }}
+              >
+                {actionError}
+              </div>
+            )}
+
+            {actionSuccess && (
+              <div
+                role="status"
+                style={{
+                  padding: 'var(--space-3)',
+                  marginBottom: 'var(--space-4)',
+                  background: 'var(--success-bg)',
+                  border: '1px solid var(--success-border)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--success-text)',
+                  fontSize: '0.875rem'
+                }}
+              >
+                {actionSuccess}
+              </div>
+            )}
+
             {isLoading ? (
               <div className="skeleton" style={{ height: '400px' }} data-testid="loading-skeleton" />
+            ) : isError ? (
+              <Card style={{ borderColor: 'var(--danger-border)', color: 'var(--danger-text)' }}>
+                Failed to load pending assessments. Please retry later.
+              </Card>
             ) : (
               <Card>
                   <Table>
@@ -36,7 +93,7 @@ export const SemesterBillingPage: React.FC = () => {
                               <tr key={assessment.assessmentId}>
                                   <td><span style={{ fontFamily: 'monospace' }}>{assessment.assessmentId?.substring(0, 8) ?? 'N/A'}</span></td>
                                   <td><strong>{assessment.studentId}</strong></td>
-                                  <td>${(assessment.totalAssessed ?? 0).toFixed(2)}</td>
+                                  <td>${Number(assessment.totalAssessed ?? 0).toFixed(2)}</td>
                                   <td>
                                       <Badge colorScheme={assessment.status === 'FINALIZED' ? 'success' : 'warning'}>
                                           {assessment.status}
@@ -47,7 +104,7 @@ export const SemesterBillingPage: React.FC = () => {
                                           variant="primary"
                                           size="small"
                                           disabled={assessment.status === 'FINALIZED' || finalizeMutation.isPending}
-                                          onClick={() => finalizeMutation.mutate(assessment.assessmentId)}
+                                          onClick={() => handleFinalize(assessment.assessmentId)}
                                       >
                                           {finalizeMutation.isPending ? 'Processing...' : 'Finalize & Invoice'}
                                       </Button>

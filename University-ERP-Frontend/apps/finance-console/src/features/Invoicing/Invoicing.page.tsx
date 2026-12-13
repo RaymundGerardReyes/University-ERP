@@ -4,11 +4,26 @@ import { useInvoices, useIssueInvoice } from './Invoicing.hooks';
 import { InvoiceDto, InvoiceStatus, IssueInvoicePayload } from './Invoicing.types';
 import { toSafeArray } from '../../utils/arrayUtils';
 
+function normalizeInvoiceStatus(status?: string): InvoiceStatus {
+  const normalized = (status || '').trim().toUpperCase();
+  if (normalized === 'PAID' || normalized === 'FULLYPAID' || normalized === 'CLEARED') {
+    return 'PAID';
+  }
+  if (normalized === 'PARTIAL' || normalized === 'PARTIALLYPAID') {
+    return 'PARTIAL';
+  }
+  if (normalized === 'CANCELLED') {
+    return 'CANCELLED';
+  }
+  return 'UNPAID';
+}
+
 export const InvoicingPage: React.FC = () => {
-  const [selectedTerm, setSelectedTerm] = useState('ALL');
+  const [selectedTerm] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | InvoiceStatus>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [issueError, setIssueError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<IssueInvoicePayload>({
     studentId: '',
@@ -24,20 +39,32 @@ export const InvoicingPage: React.FC = () => {
   const handleIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.studentId || formData.amount <= 0) return;
-    await issueMutation.mutateAsync(formData);
-    setIsModalOpen(false);
-    setFormData({
-      studentId: '',
-      termId: 'TERM-FALL-2026',
-      amount: 0,
-      description: '',
-      dueDate: '2026-10-31'
-    });
+    setIssueError(null);
+    try {
+      await issueMutation.mutateAsync(formData);
+      setIsModalOpen(false);
+      setFormData({
+        studentId: '',
+        termId: 'TERM-FALL-2026',
+        amount: 0,
+        description: '',
+        dueDate: '2026-10-31'
+      });
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.response?.data?.title ||
+        err?.message ||
+        'Failed to issue invoice. Please verify the inputs and try again.';
+      setIssueError(message);
+    }
   };
 
   const allItems: InvoiceDto[] = toSafeArray<InvoiceDto>(invoices);
   const filteredItems = allItems.filter((inv) => {
-    const matchesStatus = statusFilter === 'ALL' || inv.status === statusFilter;
+    const normalizedStatus = normalizeInvoiceStatus(inv.status);
+    const matchesStatus = statusFilter === 'ALL' || normalizedStatus === statusFilter;
     const matchesSearch =
       !searchTerm ||
       (inv.studentId || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -45,8 +72,18 @@ export const InvoicingPage: React.FC = () => {
     return matchesStatus && matchesSearch;
   });
 
-  const totalUnpaid = allItems.filter(i => i.status === 'UNPAID').reduce((acc, i) => acc + (i.amountDue - i.amountPaid), 0);
-  const totalPaid = allItems.filter(i => i.status === 'PAID').reduce((acc, i) => acc + i.amountPaid, 0);
+  const totalUnpaid = allItems
+    .filter((i) => {
+      const s = normalizeInvoiceStatus(i.status);
+      return s === 'UNPAID' || s === 'PARTIAL';
+    })
+    .reduce((acc, i) => acc + Math.max(0, Number(i.amountDue ?? 0) - Number(i.amountPaid ?? 0)), 0);
+  const totalPaid = allItems
+    .filter((i) => {
+      const s = normalizeInvoiceStatus(i.status);
+      return s === 'PAID' || s === 'PARTIAL';
+    })
+    .reduce((acc, i) => acc + Number(i.amountPaid ?? 0), 0);
 
   return (
     <div className="fade-in">
@@ -54,7 +91,13 @@ export const InvoicingPage: React.FC = () => {
         title="Tuition & Invoicing"
         subtitle="Manage student billing invoices, track receivables, and issue manual adjustments."
         action={
-          <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setIssueError(null);
+              setIsModalOpen(true);
+            }}
+          >
             Issue New Invoice
           </Button>
         }
@@ -137,23 +180,28 @@ export const InvoicingPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredItems.map((inv) => (
-                    <tr key={inv.invoiceId}>
-                      <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{inv.invoiceId}</td>
-                      <td style={{ fontWeight: 600 }}>{inv.studentId}</td>
-                      <td>{inv.termId}</td>
-                      <td>${inv.amountDue.toFixed(2)}</td>
-                      <td style={{ color: inv.amountPaid > 0 ? 'var(--success-text)' : 'inherit' }}>
-                        ${inv.amountPaid.toFixed(2)}
-                      </td>
-                      <td>{inv.dueDate}</td>
-                      <td>
-                        <Badge colorScheme={inv.status === 'PAID' ? 'success' : (inv.status === 'PARTIAL' ? 'warning' : 'danger')}>
-                          {inv.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))
+                  filteredItems.map((inv) => {
+                    const normalizedStatus = normalizeInvoiceStatus(inv.status);
+                    const amountDue = Number(inv.amountDue ?? 0);
+                    const amountPaid = Number(inv.amountPaid ?? 0);
+                    return (
+                      <tr key={inv.invoiceId}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{inv.invoiceId}</td>
+                        <td style={{ fontWeight: 600 }}>{inv.studentId}</td>
+                        <td>{inv.termId}</td>
+                        <td>${amountDue.toFixed(2)}</td>
+                        <td style={{ color: amountPaid > 0 ? 'var(--success-text)' : 'inherit' }}>
+                          ${amountPaid.toFixed(2)}
+                        </td>
+                        <td>{inv.dueDate}</td>
+                        <td>
+                          <Badge colorScheme={normalizedStatus === 'PAID' ? 'success' : (normalizedStatus === 'PARTIAL' ? 'warning' : 'danger')}>
+                            {normalizedStatus}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </Table>
@@ -163,13 +211,35 @@ export const InvoicingPage: React.FC = () => {
 
       {/* Issue Modal */}
       {isModalOpen && (
-        <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIssueError(null);
+            setIsModalOpen(false);
+          }}
+        >
           <h2 style={{ marginTop: 0, marginBottom: 'var(--space-4)' }}>Issue Student Invoice</h2>
+          {issueError && (
+            <div
+              role="alert"
+              style={{
+                padding: 'var(--space-3)',
+                marginBottom: 'var(--space-4)',
+                background: 'var(--danger-bg)',
+                border: '1px solid var(--danger-border)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--danger-text)',
+                fontSize: '0.875rem'
+              }}
+            >
+              {issueError}
+            </div>
+          )}
           <form onSubmit={handleIssue} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
             <div>
               <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontWeight: 600 }}>Student ID</label>
               <FormInput
-                placeholder="e.g. STU-2026-001"
+                placeholder="e.g. 00000000-0000-0000-0000-000000000004"
                 value={formData.studentId}
                 onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
                 required
@@ -205,7 +275,16 @@ export const InvoicingPage: React.FC = () => {
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)', marginTop: 'var(--space-4)' }}>
-              <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => {
+                  setIssueError(null);
+                  setIsModalOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
               <Button variant="primary" type="submit" disabled={issueMutation.isPending}>
                 {issueMutation.isPending ? 'Issuing...' : 'Issue Invoice'}
               </Button>

@@ -7,9 +7,9 @@ export interface InvoiceDto {
   amountDue: number;
   amountPaid: number;
   dueDate: string;
-  status: InvoiceStatus;
-  description?: string;
-  issuedAt?: string;
+  status: InvoiceStatus | string;
+  description: string;
+  issuedOnUtc: string;
 }
 
 export interface IssueInvoicePayload {
