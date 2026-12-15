@@ -4,106 +4,106 @@ import { AuthContext, Identity } from './AuthContext';
 
 const logger = createLogger('auth-sdk', 'AuthProvider');
 
+const TOKEN_STORAGE_KEY = 'global_identity_token';
+const MS_ROLE_CLAIM = 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role';
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const jsonPayload = decodeURIComponent(
+      window
+        .atob(padded)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const parsed = JSON.parse(jsonPayload);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractRoles(payload: Record<string, unknown>): string[] {
+  const raw = payload.role ?? payload[MS_ROLE_CLAIM];
+  if (Array.isArray(raw)) {
+    return raw.filter((r): r is string => typeof r === 'string' && r.trim().length > 0);
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    return [raw.trim()];
+  }
+  return [];
+}
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
     logger.debug('Initializing federated identity state...');
-    
-    // Simulate OIDC Token Restoration & Cross-Origin Handoff
-    let mockToken = localStorage.getItem('global_identity_token');
-    
-    // Check if we are returning from Identity Portal with a token fragment
+
+    let token = localStorage.getItem(TOKEN_STORAGE_KEY);
+
     if (window.location.hash.includes('token=')) {
       const fragmentParams = new URLSearchParams(window.location.hash.substring(1));
       const tokenFromFragment = fragmentParams.get('token');
       if (tokenFromFragment) {
-        mockToken = tokenFromFragment;
-        localStorage.setItem('global_identity_token', mockToken);
+        token = tokenFromFragment;
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
         logger.info('Received identity token via cross-origin handoff.');
-        
-        // Clean the URL fragment to prevent token leakage
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     }
 
-    if (mockToken) {
-      try {
-        const base64Url = mockToken.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function(c) {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        const payload = JSON.parse(jsonPayload);
-        
-        const userEmail = payload.email || 'unknown@example.com';
-        
-        // Robust Fallback: If JWT somehow misses the claim, infer from email standard prefix
-        let fallbackRole = 'Student';
-        if (userEmail.startsWith('admin@')) fallbackRole = 'Admin';
-        else if (userEmail.startsWith('faculty@')) fallbackRole = 'Faculty';
-        else if (userEmail.startsWith('admissions@')) fallbackRole = 'Admissions';
-        else if (userEmail.startsWith('finance@')) fallbackRole = 'Finance';
-        else if (userEmail.startsWith('registrar@')) fallbackRole = 'Registrar';
-        else if (userEmail.startsWith('applicant@')) fallbackRole = 'Applicant';
+    if (token) {
+      const payload = decodeJwtPayload(token);
+      const exp = typeof payload?.exp === 'number' ? payload.exp : null;
+      const isExpired = exp !== null && exp * 1000 <= Date.now();
 
-        const extractedRoles = payload.role ? (Array.isArray(payload.role) ? payload.role : [payload.role]) :
-                 (payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ? 
-                 (Array.isArray(payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']) ? 
-                 payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] : 
-                 [payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']]) : []);
+      if (!payload || isExpired) {
+        logger.warn(isExpired ? 'Identity token has expired; clearing session.' : 'Malformed identity token; clearing session.');
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setIdentity(null);
+      } else {
+        const userEmail = typeof payload.email === 'string' ? payload.email : '';
+        const userName = typeof payload.name === 'string' && payload.name.trim() ? payload.name : userEmail || 'Authenticated User';
+        const roles = extractRoles(payload);
 
-        if (extractedRoles.length === 0) {
-            extractedRoles.push(fallbackRole);
-        }
-
-        logger.info('Global Identity session found and decoded.');
+        logger.info('Global Identity session decoded.');
         setIdentity({
-          id: payload.sub || 'ID-UNKNOWN',
-          name: payload.name || userEmail || 'Unknown User',
+          id: typeof payload.sub === 'string' && payload.sub ? payload.sub : 'ID-UNKNOWN',
+          name: userName,
           email: userEmail,
           emailVerified: true,
-          roles: extractedRoles
-        });
-      } catch (e) {
-        logger.warn('Failed to parse identity token', e);
-        setIdentity({
-          id: 'ID-84920-ABCD',
-          name: 'Jane Doe',
-          email: 'jane.doe@personal.com',
-          emailVerified: true
+          roles,
         });
       }
     } else {
-      logger.warn('No active identity session found. User must authenticate via Identity Portal.');
+      logger.warn('No active identity session found.');
     }
-    
-    setTimeout(() => setIsInitializing(false), 300);
+
+    setIsInitializing(false);
   }, []);
 
   const login = () => {
     logger.info('Redirecting to Identity Portal for Authentication...');
-    const identityUrl = import.meta.env.VITE_IDENTITY_PORTAL_URL;
-    
-    if (!identityUrl) {
-        logger.error('VITE_IDENTITY_PORTAL_URL is missing from the environment! Check your .env file.');
-        return;
-    }
-
-    // Use only origin + pathname (not full href) to prevent redirect_uri from accumulating
-    // previously-encoded query params, which causes an infinite redirect loop.
+    const identityUrl = (import.meta as any).env?.VITE_IDENTITY_PORTAL_URL || '/identity-portal';
     const returnTo = encodeURIComponent(window.location.origin + window.location.pathname);
     window.location.href = `${identityUrl}/login?redirect_uri=${returnTo}`;
   };
 
   const logout = () => {
     logger.warn('Identity logged out. Destroying global session.');
-    localStorage.removeItem('global_identity_token');
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
     setIdentity(null);
   };
 
-  if (isInitializing) return <div style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Establishing Identity...</div>;
+  if (isInitializing) {
+    return <div style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Establishing Identity...</div>;
+  }
 
   return (
     <AuthContext.Provider value={{ identity, user: identity, isAuthenticated: !!identity, login, logout }}>
