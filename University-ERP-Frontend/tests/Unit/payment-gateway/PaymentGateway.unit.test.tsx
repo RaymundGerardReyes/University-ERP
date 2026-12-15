@@ -3,15 +3,23 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const mockGet = vi.fn();
+const mockValidateSession = vi.fn();
+const mockGetDynamicQR = vi.fn();
 
 vi.mock('@university-erp/api-clients', () => ({
-  apiClient: {
-    get: (...args: any[]) => mockGet(...args),
+  financePaymentSessionApi: {
+    validateSession: (...args: any[]) => mockValidateSession(...args),
+    getDynamicQR: (...args: any[]) => mockGetDynamicQR(...args),
+    initiateSession: vi.fn(),
   },
 }));
 
+vi.mock('@university-erp/shell-kit', () => ({
+  AuthGuard: ({ children }: any) => <>{children}</>,
+}));
+
 vi.mock('@university-erp/ui-kit', () => ({
+  Alert: ({ children }: any) => <div role="alert">{children}</div>,
   Badge: ({ children }: any) => <span>{children}</span>,
   Button: ({ children, onClick, disabled }: any) => (
     <button onClick={onClick} disabled={disabled}>{children}</button>
@@ -25,7 +33,8 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
   const originalLocation = window.location;
 
   beforeEach(() => {
-    mockGet.mockReset();
+    mockValidateSession.mockReset();
+    mockGetDynamicQR.mockReset();
   });
 
   afterEach(() => {
@@ -40,7 +49,8 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
     );
 
     expect(await screen.findByText(/Session Issue/i)).toBeInTheDocument();
-    expect(mockGet).not.toHaveBeenCalled();
+    expect(mockValidateSession).not.toHaveBeenCalled();
+    expect(mockGetDynamicQR).not.toHaveBeenCalled();
   });
 
   it('redirects to safe returnUrl when payment is verified instead of calling window.close()', async () => {
@@ -50,21 +60,17 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
       writable: true,
     });
 
-    mockGet.mockImplementation((url: string) => {
-      if (url.endsWith('/qr')) return Promise.resolve({ data: { qrPayload: 'QR-DATA' } });
-      return Promise.resolve({
-        data: {
-          sessionId: 'SESS-1234567890123456',
-          invoiceId: 'INV-001',
-          applicantId: 'APP-001',
-          amount: 500,
-          currency: 'PHP',
-          purpose: 'ApplicationFee',
-          status: 'Paid',
-          expiresAtUtc: '2026-12-31T00:00:00Z',
-          returnUrl: '/payment-return?sessionId=SESS-1234567890123456',
-        },
-      });
+    mockGetDynamicQR.mockResolvedValue({ qrPayload: 'QR-DATA' });
+    mockValidateSession.mockResolvedValue({
+      sessionId: 'SESS-1234567890123456',
+      invoiceId: 'INV-001',
+      applicantId: 'APP-001',
+      amount: 500,
+      currency: 'PHP',
+      purpose: 'ApplicationFee',
+      status: 'Paid',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      returnUrl: '/payment-return?sessionId=SESS-1234567890123456',
     });
 
     render(
@@ -87,21 +93,17 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
       writable: true,
     });
 
-    mockGet.mockImplementation((url: string) => {
-      if (url.endsWith('/qr')) return Promise.resolve({ data: { qrPayload: 'QR-DATA' } });
-      return Promise.resolve({
-        data: {
-          sessionId: 'SESS-XSS-123456789012',
-          invoiceId: 'INV-002',
-          applicantId: 'APP-002',
-          amount: 500,
-          currency: 'PHP',
-          purpose: 'ApplicationFee',
-          status: 'Paid',
-          expiresAtUtc: '2026-12-31T00:00:00Z',
-          returnUrl: 'javascript:alert(1)',
-        },
-      });
+    mockGetDynamicQR.mockResolvedValue({ qrPayload: 'QR-DATA' });
+    mockValidateSession.mockResolvedValue({
+      sessionId: 'SESS-XSS-123456789012',
+      invoiceId: 'INV-002',
+      applicantId: 'APP-002',
+      amount: 500,
+      currency: 'PHP',
+      purpose: 'ApplicationFee',
+      status: 'Paid',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      returnUrl: 'javascript:alert(1)',
     });
 
     render(
@@ -119,20 +121,16 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
   });
 
   it('fetches QR payload once and renders active QR payment screen', async () => {
-    mockGet.mockImplementation((url: string) => {
-      if (url.endsWith('/qr')) return Promise.resolve({ data: { qrPayload: 'QR-ACTIVE-PAYLOAD' } });
-      return Promise.resolve({
-        data: {
-          sessionId: 'SESS-PENDING-12345678',
-          invoiceId: 'INV-003',
-          applicantId: 'APP-003',
-          amount: 3500,
-          currency: 'PHP',
-          purpose: 'Tuition',
-          status: 'AwaitingPayment',
-          expiresAtUtc: '2026-12-31T00:00:00Z',
-        },
-      });
+    mockGetDynamicQR.mockResolvedValue({ qrPayload: 'QR-ACTIVE-PAYLOAD' });
+    mockValidateSession.mockResolvedValue({
+      sessionId: 'SESS-PENDING-12345678',
+      invoiceId: 'INV-003',
+      applicantId: 'APP-003',
+      amount: 3500,
+      currency: 'PHP',
+      purpose: 'Tuition',
+      status: 'AwaitingPayment',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
     });
 
     render(
@@ -141,10 +139,10 @@ describe('PaymentGateway App (Regression & Lifecycle)', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByAltText(/Dynamic QR Ph Code/i)).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /Dynamic QR Ph Code/i })).toBeInTheDocument();
     await waitFor(() => {
-      const qrCalls = mockGet.mock.calls.filter(([u]) => String(u).endsWith('/qr'));
-      expect(qrCalls).toHaveLength(1);
+      expect(mockGetDynamicQR).toHaveBeenCalledTimes(1);
+      expect(mockGetDynamicQR).toHaveBeenCalledWith('SESS-PENDING-12345678');
     });
   });
 });
