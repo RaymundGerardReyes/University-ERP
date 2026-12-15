@@ -1,13 +1,22 @@
 namespace Finance.Application.Features.PaymentSessions;
 
+using Finance.Application.Abstractions;
 using MediatR;
 using SharedKernel.Domain.Primitives;
-using Finance.Application.Abstractions;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-public sealed record PaymentSessionDto(string SessionId, string InvoiceId, string ApplicantId, decimal Amount, string Purpose, string Currency, DateTime ExpiresAtUtc, string Status);
+public sealed record PaymentSessionDto(
+    string SessionId,
+    string InvoiceId,
+    string ApplicantId,
+    decimal Amount,
+    string Purpose,
+    string Currency,
+    DateTime ExpiresAtUtc,
+    string Status,
+    string? ReturnUrl = null);
 
 public sealed record ValidatePaymentSessionQuery(string SessionId) : IRequest<Result<PaymentSessionDto>>;
 
@@ -35,7 +44,8 @@ public sealed class ValidatePaymentSessionQueryHandler : IRequestHandler<Validat
             session.Purpose,
             session.Currency,
             session.ExpiresAtUtc,
-            session.Status
+            session.Status,
+            session.ReturnUrl
         );
 
         return Result<PaymentSessionDto>.Success(dto);

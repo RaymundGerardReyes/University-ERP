@@ -22,9 +22,8 @@ public sealed class PaymentSessionEndpoint : ControllerBase
     public async Task<IActionResult> GetAllSessions(CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new GetAllPaymentSessionsQuery(), cancellationToken);
-        
-        return result.IsSuccess 
-            ? Ok(result.Value) 
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
     }
 
@@ -50,18 +49,17 @@ public sealed class PaymentSessionEndpoint : ControllerBase
             request.ReturnUrl);
 
         var result = await _sender.Send(command, cancellationToken);
-        
         if (!result.IsSuccess)
         {
-            if (result.Error.Code.Contains("Gateway") || 
-                result.Error.Code.Contains("Banking") || 
-                result.Error.Code.Contains("Unavailable") || 
-                result.Error.Code.Contains("NetworkError") || 
+            if (result.Error.Code.Contains("Gateway") ||
+                result.Error.Code.Contains("Banking") ||
+                result.Error.Code.Contains("Unavailable") ||
+                result.Error.Code.Contains("NetworkError") ||
                 result.Error.Description.Contains("502"))
             {
-                return StatusCode(StatusCodes.Status502BadGateway, new 
-                { 
-                    code = "BadGateway", 
+                return StatusCode(StatusCodes.Status502BadGateway, new
+                {
+                    code = "BadGateway",
                     message = "The payment provider is temporarily unavailable. Please try again later.",
                     details = result.Error.Description
                 });
@@ -79,10 +77,29 @@ public sealed class PaymentSessionEndpoint : ControllerBase
     public async Task<IActionResult> ValidateSession([FromRoute] string sessionId, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new ValidatePaymentSessionQuery(sessionId), cancellationToken);
-        
-        return result.IsSuccess 
-            ? Ok(result.Value) 
+        return result.IsSuccess
+            ? Ok(result.Value)
             : NotFound(new { code = result.Error.Code, message = result.Error.Description });
+    }
+
+    [HttpPost("{sessionId}/initiate")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> InitiateSession(
+        [FromRoute] string sessionId,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKeyHeader,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new InitiatePaymentSessionCommand(sessionId, idempotencyKeyHeader), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            if (result.Error.Code == "PaymentSession.NotFound")
+                return NotFound(new { code = result.Error.Code, message = result.Error.Description });
+            return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
+        }
+
+        return Ok(new { status = result.Value });
     }
 
     [HttpPost("{sessionId}/complete")]
@@ -91,9 +108,8 @@ public sealed class PaymentSessionEndpoint : ControllerBase
     public async Task<IActionResult> CompleteSession([FromRoute] string sessionId, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new CompletePaymentSessionCommand(sessionId), cancellationToken);
-        
-        return result.IsSuccess 
-            ? Ok() 
+        return result.IsSuccess
+            ? Ok()
             : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
     }
 
@@ -104,9 +120,8 @@ public sealed class PaymentSessionEndpoint : ControllerBase
     {
         var command = new ReconcilePaymentSessionCommand(sessionId, payload.CashierId, payload.Remarks);
         var result = await _sender.Send(command, cancellationToken);
-        
-        return result.IsSuccess 
-            ? Ok() 
+        return result.IsSuccess
+            ? Ok()
             : BadRequest(new { code = result.Error.Code, message = result.Error.Description });
     }
 
@@ -117,12 +132,11 @@ public sealed class PaymentSessionEndpoint : ControllerBase
     public async Task<IActionResult> GetDynamicQR([FromRoute] string sessionId, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new GenerateDynamicQRCommand(sessionId), cancellationToken);
-        
         if (!result.IsSuccess)
         {
             if (result.Error.Code == "PaymentSession.NotFound")
                 return NotFound(new { code = result.Error.Code, message = result.Error.Description });
-                
+
             return BadRequest(new { code = result.Error.Code, message = result.Error.Description });
         }
 
@@ -132,4 +146,3 @@ public sealed class PaymentSessionEndpoint : ControllerBase
 
 public sealed record ReconcilePaymentSessionRequest(string CashierId, string Remarks);
 public sealed record CreatePaymentSessionRequest(string InvoiceId, string ApplicantId, decimal Amount, string Purpose, string? ReturnUrl = null);
-
