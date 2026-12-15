@@ -78,7 +78,14 @@ describe('FacilityBooking - Unit Testing', () => {
     it('should successfully submit a valid booking payload to the API', async () => {
         const user = userEvent.setup();
         mockFetchCampusFacilities.mockResolvedValue([
-            { id: 'FAC-101', name: 'Main Auditorium', capacity: 500, type: 'Event Hall', status: 'Available' }
+            {
+                id: 'FAC-101',
+                roomName: 'Main Auditorium',
+                reservedBy: 'Unassigned',
+                startTime: '2026-09-01T08:00:00Z',
+                endTime: '2026-09-01T10:00:00Z',
+                status: 'Available'
+            }
         ]);
         mockSubmitFacilityBooking.mockResolvedValue({ success: true });
         
@@ -125,7 +132,14 @@ describe('FacilityBooking - Unit Testing', () => {
     it('should allow SuperAdmins to intentionally double-book or override existing reservations', async () => {
         // Current implementation utilizes the "Force Reservation" methodology 
         mockFetchCampusFacilities.mockResolvedValue([
-            { id: 'FAC-102', name: 'Engineering Lab 4', capacity: 40, type: 'Laboratory', status: 'In Use' }
+            {
+                id: 'FAC-102',
+                roomName: 'Engineering Lab 4',
+                reservedBy: 'Dr. Ada Lovelace',
+                startTime: '2026-09-01T10:00:00Z',
+                endTime: '2026-09-01T12:00:00Z',
+                status: 'In Use'
+            }
         ]);
         
         renderComponent();

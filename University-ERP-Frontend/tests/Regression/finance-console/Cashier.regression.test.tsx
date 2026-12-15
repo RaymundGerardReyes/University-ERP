@@ -124,4 +124,50 @@ describe("Cashier - Regression Testing", () => {
       expect(screen.queryByRole('button', { name: /Print Official Receipt/i })).not.toBeInTheDocument();
     });
   });
+
+  it("prints completed receipt via safe DOM cloning without noopener blocking the print handle", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: [
+        {
+          transactionToken: 'TX-CSH-PRINT-1',
+          referenceId: 'STU-777',
+          payerName: 'Juan Dela Cruz',
+          purpose: 'Tuition Full',
+          amount: 4500,
+          status: 'COMPLETED',
+          issuedAt: '2026-09-01T08:00:00Z',
+        },
+      ],
+    } as any);
+
+    const popupDoc = document.implementation.createHTMLDocument('print');
+    const writeSpy = vi.spyOn(popupDoc, 'write');
+    const fakePopup: any = {
+      document: popupDoc,
+      opener: window,
+      focus: vi.fn(),
+      print: vi.fn(),
+      close: vi.fn(),
+    };
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(fakePopup);
+
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'COMPLETED' }));
+    await waitFor(() => expect(screen.getByText('TX-CSH-PRINT-1')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('TX-CSH-PRINT-1'));
+    const printBtn = await screen.findByRole('button', { name: /Print Official Receipt/i });
+    fireEvent.click(printBtn);
+
+    expect(openSpy).toHaveBeenCalledWith('', '_blank', 'width=600,height=800');
+    expect(fakePopup.opener).toBeNull();
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(popupDoc.title).toContain('TX-CSH-PRINT-1');
+    expect(popupDoc.body.textContent).toContain('Juan Dela Cruz');
+    expect(popupDoc.body.textContent).toContain('STU-777');
+    expect(fakePopup.print).toHaveBeenCalledTimes(1);
+    expect(fakePopup.close).toHaveBeenCalledTimes(1);
+
+    openSpy.mockRestore();
+  });
 });

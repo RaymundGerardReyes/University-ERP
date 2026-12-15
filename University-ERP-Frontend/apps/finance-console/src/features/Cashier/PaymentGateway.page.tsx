@@ -61,36 +61,37 @@ export const CashierPage: React.FC = () => {
     }
   };
 
-  // Browser Native Print Handler
+  // Safe DOM-based Print Handler (no document.write or raw innerHTML interpolation)
   const handlePrintReceipt = () => {
     const printContent = document.getElementById('printable-receipt');
     if (!printContent) return;
 
+    // Omit 'noopener' in window.open features so browsers return the Window handle for DOM cloning,
+    // then immediately sever window.opener to prevent reverse-tabnabbing.
     const printWindow = window.open('', '_blank', 'width=600,height=800');
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>Official Receipt - ${activeTransaction?.transactionToken}</title>
-            <style>
-              body { font-family: 'Courier New', Courier, monospace; padding: 40px; color: #000; }
-              .header { text-align: center; margin-bottom: 30px; border-bottom: 2px dashed #000; padding-bottom: 20px; }
-              .row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
-              .bold { font-weight: bold; }
-              .total-row { border-top: 2px dashed #000; padding-top: 15px; margin-top: 15px; font-size: 18px; }
-              .footer { text-align: center; margin-top: 50px; font-size: 12px; color: #555; }
-            </style>
-          </head>
-          <body>
-            ${printContent.innerHTML}
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.focus();
-      printWindow.print();
-      printWindow.close();
-    }
+    if (!printWindow) return;
+    printWindow.opener = null;
+
+    const doc = printWindow.document;
+    const titleEl = doc.createElement('title');
+    titleEl.textContent = `Official Receipt - ${activeTransaction?.transactionToken ?? ''}`;
+
+    const styleEl = doc.createElement('style');
+    styleEl.textContent = [
+      "body { font-family: 'Courier New', Courier, monospace; padding: 40px; color: #000; }",
+      '.header { text-align: center; margin-bottom: 30px; border-bottom: 2px dashed #000; padding-bottom: 20px; }',
+      '.row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }',
+      '.bold { font-weight: bold; }',
+      '.total-row { border-top: 2px dashed #000; padding-top: 15px; margin-top: 15px; font-size: 18px; }',
+      '.footer { text-align: center; margin-top: 50px; font-size: 12px; color: #555; }',
+    ].join('\n');
+    doc.head.replaceChildren(titleEl, styleEl);
+
+    const clonedReceipt = doc.importNode(printContent, true);
+    doc.body.replaceChildren(clonedReceipt);
+    printWindow.focus();
+    printWindow.print();
+    printWindow.close();
   };
 
   return (
