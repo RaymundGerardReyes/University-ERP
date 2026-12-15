@@ -1,10 +1,11 @@
+export * from './components/Alert';
 export * from './components/Badge';
 export * from './components/Button';
 export * from './components/Card';
-export * from './components/DocumentPreviewModal'; // NEW
+export * from './components/DocumentPreviewModal';
+export * from './components/EmptyState';
 export * from './components/FormInput';
 export * from './components/Modal';
 export * from './components/PageHeader';
+export * from './components/Select';
 export * from './components/Table';
-export * from './components/EmptyState';
-

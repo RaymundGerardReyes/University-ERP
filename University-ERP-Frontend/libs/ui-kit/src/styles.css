@@ -3,7 +3,6 @@
    Dark-first, glassmorphic, enterprise-grade.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* --------------------------------------------------------------------------
    DESIGN TOKENS — DARK MODE (DEFAULT)
@@ -30,7 +29,7 @@
     /* Typography */
     --text-primary: #e2e8f4;
     --text-secondary: #8899b8;
-    --text-muted: #4d6080;
+    --text-muted: #94a3b8;
     --text-accent: #63b3ed;
     --text-bright: #ffffff;
 
@@ -1004,4 +1003,164 @@ pre {
 
 .premium-table tbody tr:last-child td {
     border-bottom: none;
-}
+}
+/* ==========================================================================
+   MODERN WEB GUIDANCE FOUNDATIONS (Track A.2)
+   ========================================================================== */
+:focus-visible {
+    outline: 3px solid var(--border-focus, #3b82f6);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+.erp-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0.5rem;
+    z-index: 100000;
+    padding: 0.75rem 1rem;
+    background: var(--brand-primary, #3b82f6);
+    color: #ffffff;
+    border-radius: var(--radius-sm, 6px);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.erp-skip-link:focus {
+    left: 0.5rem;
+}
+
+dialog.erp-dialog {
+    margin: auto;
+    inline-size: min(92dvw, 36rem);
+    max-block-size: 90dvh;
+    padding: var(--space-6, 1.5rem);
+    border-radius: var(--radius-lg, 16px);
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-lg);
+    overflow: auto;
+}
+
+dialog.erp-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.erp-dialog::backdrop {
+    background: var(--bg-overlay, rgba(6, 11, 24, 0.8));
+    backdrop-filter: blur(var(--glass-blur, 4px));
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+dialog.erp-dialog--unstyled {
+    inline-size: auto;
+    max-inline-size: 96dvw;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+.erp-dialog__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4, 1rem);
+    margin-bottom: var(--space-4, 1rem);
+}
+
+.erp-dialog__title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-bright, var(--text-primary));
+}
+
+.erp-dialog__close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    min-width: 40px;
+    min-height: 40px;
+}
+
+.erp-table-wrapper {
+    container-type: inline-size;
+    overflow-x: auto;
+    width: 100%;
+    border-radius: var(--radius-md);
+}
+
+.erp-table-caption {
+    text-align: left;
+    font-weight: 600;
+    padding: var(--space-2) 0;
+    color: var(--text-secondary);
+}
+
+.erp-table-wrapper thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+@container (width < 600px) {
+    .erp-table-wrapper .premium-table thead {
+        display: none;
+    }
+    .erp-table-wrapper .premium-table tr {
+        display: block;
+        border-bottom: 1px solid var(--border-color);
+        padding: var(--space-2) 0;
+    }
+    .erp-table-wrapper .premium-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border-bottom: none;
+    }
+}
+
+.erp-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    width: 100%;
+}
+
+.erp-form-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.erp-form-hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.erp-form-error {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--danger-text);
+    font-weight: 500;
+}
+
+.erp-form-input:user-invalid {
+    border-color: var(--danger-border, #f87171);
+}

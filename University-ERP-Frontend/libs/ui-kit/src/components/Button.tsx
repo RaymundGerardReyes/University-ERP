@@ -1,11 +1,24 @@
 import React from 'react';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost' | 'success' | 'warning' | 'info';
   size?: 'small' | 'medium' | 'large';
 }
 
-export const Button: React.FC<ButtonProps> = ({ children, variant = 'primary', style, disabled, ...props }) => {
+const SIZE_STYLES: Record<NonNullable<ButtonProps['size']>, React.CSSProperties> = {
+  small: { padding: '0.375rem 0.75rem', fontSize: '0.8125rem', minHeight: '36px' },
+  medium: { padding: 'var(--space-2) var(--space-4)', fontSize: '0.875rem', minHeight: '42px' },
+  large: { padding: '0.75rem 1.5rem', fontSize: '1rem', minHeight: '48px' },
+};
+
+export const Button: React.FC<ButtonProps> = ({
+  children,
+  variant = 'primary',
+  size = 'medium',
+  style,
+  disabled,
+  ...props
+}) => {
   let backgroundColor = 'transparent';
   let color = 'var(--brand-primary)';
   let border = '1px solid var(--border-color)';
@@ -47,18 +60,17 @@ export const Button: React.FC<ButtonProps> = ({ children, variant = 'primary', s
     backgroundColor,
     color,
     border,
-    padding: 'var(--space-2) var(--space-4)',
     borderRadius: 'var(--radius-md)',
     cursor: disabled ? 'not-allowed' : 'pointer',
     fontWeight: 600,
-    fontSize: '0.875rem',
     opacity: disabled ? 0.6 : 1,
     transition: 'all 0.15s ease',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.5rem',
-    ...style
+    ...SIZE_STYLES[size],
+    ...style,
   };
 
   return (

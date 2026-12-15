@@ -17,9 +17,14 @@ export interface PaymentSessionResponse {
 
 export interface PaymentSessionDto {
   sessionId: string;
+  invoiceId: string;
+  applicantId: string;
+  purpose: string;
   status: string;
   amount: number;
   currency: string;
+  expiresAtUtc: string;
+  returnUrl?: string | null;
 }
 
 export const financePaymentSessionApi = {
@@ -27,6 +32,13 @@ export const financePaymentSessionApi = {
     const response = await apiClient.post<{ sessionId: string, checkoutUrl: string }>(
       '/finance/payment-sessions', 
       payload
+    );
+    return response.data;
+  },
+
+  initiateSession: async (sessionId: string): Promise<{ status: string }> => {
+    const response = await apiClient.post<{ status: string }>(
+      `/finance/payment-sessions/${sessionId}/initiate`
     );
     return response.data;
   },
