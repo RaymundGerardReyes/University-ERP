@@ -1,7 +1,7 @@
 ---
 trigger: always_on
 description: >-
-  Rules for Git conventional commits, module-isolated release tagging, and semantic versioning via isolated_release.sh.
+  Rules for Git conventional commits, module-isolated release tagging, and semantic versioning via .scripts/isolated_tag_range.py and isolated_release.sh.
 ---
 
 # Git, Conventional Commits & Isolated Release Rules
@@ -66,8 +66,20 @@ Use exact scopes corresponding to the monorepo architecture:
 
 ## 3. Isolated Semantic Versioning Engine
 
-Releases are managed by the automated engine `isolated_release.sh`:
-- Each portal in `apps/` and each module in `src/Modules/` has an **independent release line**.
-- Tags follow the format: `<scope>-v<Major>.<Minor>.<Patch>` (e.g. `admissions-portal-v1.2.0`, `finance-v2.0.1`).
-- `test` and `chore` commits do NOT trigger semantic version bumps unless paired with a `feat` (MINOR) or `fix` (PATCH).
-- `BREAKING CHANGE:` in the footer triggers a MAJOR bump for that specific scope.
+Releases are managed by `.scripts/isolated_tag_range.py` (range-based SemVer tagging) and `isolated_release.sh`:
+- Each backend cluster/layer, frontend portal, shared library, and ops domain has an **independent release line**.
+- Tag format: `<tag-prefix>-v<Major>.<Minor>.<Patch>` using the exact `SCOPE_MAP` prefixes in `.scripts/isolated_tag_range.py`:
+  - **Backend**: `backend-academic`, `backend-administration`, `backend-governance`, `backend-platform`, `backend-studentlifecycle`, `backend-bootstrap`, `backend-contracts`, `backend-sharedkernel` (e.g., `backend-administration-v0.9.0`, `backend-bootstrap-v0.8.0`).
+  - **Frontend Portals**: `admin-portal`, `admissions-portal`, `applicant-portal`, `faculty-portal`, `finance-console`, `governance-console`, `identity-portal`, `library-portal`, `lms-web`, `payment-gateway`, `platform-console`, `registrar-portal`, `security-portal`, `student-portal` (e.g., `finance-console-v0.14.0`).
+  - **Shared Libraries**: `api-clients`, `auth-sdk`, `domain-viewmodels`, `offline-sync`, `shell-kit`, `ui-kit`.
+  - **Ops**: `ops-agents` (`.agents/`), `ops-docker` (`docker-compose.yml`).
+  - Test directories (`University-ERP-Backend/tests/`, `University-ERP-Frontend/tests/`) and root docs are non-releasing paths and do not mint tags.
+- **Bump Ranks (`commit_bump_rank`)**:
+  - `BREAKING CHANGE:` in body/footer or `!:` in header → **MAJOR** (`rank 3`).
+  - `feat` → **MINOR** (`rank 2`).
+  - `fix`, `perf`, `refactor`, `build` → **PATCH** (`rank 1`).
+  - `docs`, `test`, `chore`, `ci` → **Skip** (`rank 0`; e.g., `docs(agents): ...` does not bump `ops-agents`).
+- **`main` Branch Guard & Standard Release Flow**:
+  - `python3 .scripts/isolated_tag_range.py --apply <base>..HEAD HEAD` requires `HEAD` to be on branch `main`.
+  - Wrap commit/tag runs with `source .scripts/erp-flow.sh` (`run_and_copy`), sync the working feature pointer (`git branch -f feat/post-73dbb14-completion main`), dry-run `python3 .scripts/isolated_tag_range.py <base>..HEAD HEAD`, then run `--apply`.
+  - Push only branches and newly minted tags (`git push origin main <feature-branch> <new-tags>`), plus any unpushed local tags on ancestor commits if `main` was already ahead of `origin/main`.
