@@ -1,40 +1,41 @@
 namespace IdentityAccess.Presentation.Endpoints;
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-
+using System.Threading.Tasks;
 
 [ApiController]
 [Route("api/v1/platform/identity")]
 public class ValidateSessionEndpoint : ControllerBase
 {
-    private readonly Microsoft.AspNetCore.Authorization.IAuthorizationService _authorizationService;
+    private readonly IAuthorizationService _authorizationService;
+    private readonly IAuthorizationPolicyProvider _policyProvider;
 
-    public ValidateSessionEndpoint(Microsoft.AspNetCore.Authorization.IAuthorizationService authorizationService)
+    public ValidateSessionEndpoint(
+        IAuthorizationService authorizationService,
+        IAuthorizationPolicyProvider policyProvider)
     {
         _authorizationService = authorizationService;
+        _policyProvider = policyProvider;
     }
 
     [HttpGet("validate")]
-    public async System.Threading.Tasks.Task<IActionResult> Validate([FromHeader(Name = "X-Portal-Target")] string? portalTarget)
+    public async Task<IActionResult> Validate([FromHeader(Name = "X-Portal-Target")] string? portalTarget)
     {
-        // 1. The user is guaranteed to be authenticated at this point because of the Global FallbackPolicy.
-        if (string.IsNullOrEmpty(portalTarget))
+        if (string.IsNullOrWhiteSpace(portalTarget))
         {
             return Ok();
         }
 
-        // 2. Map the X-Portal-Target header to the corresponding Named Policy
-        var policyName = $"Portal.{portalTarget}.Access";
-
-        // 3. Evaluate the Policy using the native ASP.NET Core Authorization Pipeline
-        var result = await _authorizationService.AuthorizeAsync(User, null, policyName);
-
-        if (result.Succeeded)
+        var policyName = $"Portal.{portalTarget.Trim()}.Access";
+        var policy = await _policyProvider.GetPolicyAsync(policyName);
+        if (policy is null)
         {
-            return Ok();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        return StatusCode(403);
+        var result = await _authorizationService.AuthorizeAsync(User, null, policy);
+        return result.Succeeded ? Ok() : StatusCode(StatusCodes.Status403Forbidden);
     }
 }

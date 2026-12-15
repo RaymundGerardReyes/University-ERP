@@ -21,6 +21,7 @@ public sealed class IdentityAccessDbContext(DbContextOptions<IdentityAccessDbCon
             entity.Property(u => u.FirstName).IsRequired().HasMaxLength(100);
             entity.Property(u => u.LastName).IsRequired().HasMaxLength(100);
             entity.Property(u => u.PasswordHash).IsRequired();
+            entity.Property(u => u.Role).IsRequired().HasMaxLength(50).HasDefaultValue(User.DefaultRole);
             entity.Property(u => u.IsActive).IsRequired();
             entity.Property(u => u.CreatedOnUtc).IsRequired();
         });

@@ -1,11 +1,12 @@
 namespace IdentityAccess.Application.Features.AuthenticateUser;
 
-using MediatR;
-using SharedKernel.Domain.Primitives;
 using IdentityAccess.Application.Abstractions;
+using IdentityAccess.Domain.Aggregates;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using SharedKernel.Domain.Primitives;
 using System;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -48,7 +49,6 @@ public sealed partial class AuthenticateUserQueryHandler : IRequestHandler<Authe
             return Result<AuthResponseDto>.Failure(new Error("Auth.Empty", "Email cannot be empty."));
         }
 
-        // 1. Find user by email
         var user = await _userRepository.FindByEmailAsync(request.Email, cancellationToken);
         if (user is null)
         {
@@ -56,7 +56,12 @@ public sealed partial class AuthenticateUserQueryHandler : IRequestHandler<Authe
             return Result<AuthResponseDto>.Failure(new Error("Auth.InvalidCredentials", "Invalid email or password."));
         }
 
-        // 2. Verify BCrypt password hash
+        if (!user.IsActive)
+        {
+            LogAuthFailed(request.Email, "Account is deactivated.");
+            return Result<AuthResponseDto>.Failure(new Error("Auth.AccountInactive", "This account has been deactivated."));
+        }
+
         var passwordValid = BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash);
         if (!passwordValid)
         {
@@ -66,36 +71,12 @@ public sealed partial class AuthenticateUserQueryHandler : IRequestHandler<Authe
 
         LogAuthSuccess(user.Id.ToString());
 
-        string role = "Applicant";
-        if (user.Email.StartsWith("admin@", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Admin";
-        }
-        else if (user.Email.StartsWith("faculty@", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Faculty";
-        }
-        else if (user.Email.StartsWith("admissions@", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Admissions";
-        }
-        else if (user.Email.StartsWith("finance@", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Finance";
-        }
-        else if (user.Email.StartsWith("registrar@", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Registrar";
-        }
-        else if (user.Email.StartsWith("student@", StringComparison.OrdinalIgnoreCase) || user.Email.Contains("rivera", StringComparison.OrdinalIgnoreCase) || user.Email.Contains("alex", StringComparison.OrdinalIgnoreCase))
-        {
-            role = "Student";
-        }
+        var role = string.IsNullOrWhiteSpace(user.Role) ? User.DefaultRole : user.Role;
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
 
-        // 3. Generate JWT token
-        var token = GenerateJwtToken(user.Id.ToString(), user.Email, $"{user.FirstName} {user.LastName}", role);
+        var token = GenerateJwtToken(user.Id.ToString(), user.Email, fullName, role);
+        var userDto = new UserDto(user.Id.ToString(), user.Email, fullName, role);
 
-        var userDto = new UserDto(user.Id.ToString(), user.Email, $"{user.FirstName} {user.LastName}", role);
         return Result<AuthResponseDto>.Success(new AuthResponseDto(token, userDto));
     }
 
@@ -129,4 +110,3 @@ public sealed partial class AuthenticateUserQueryHandler : IRequestHandler<Authe
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
-

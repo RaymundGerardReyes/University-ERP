@@ -180,10 +180,14 @@ static async Task CreateIdentitySchemaAsync(IServiceProvider services, ILogger l
             "PasswordHash" TEXT         NOT NULL,
             "FirstName"    VARCHAR(100) NOT NULL,
             "LastName"     VARCHAR(100) NOT NULL,
+            "Role"         VARCHAR(50)  NOT NULL DEFAULT 'Applicant',
             "IsActive"     BOOLEAN      NOT NULL DEFAULT TRUE,
             "CreatedOnUtc" TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
             CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
         );
+
+        ALTER TABLE identity."Users"
+            ADD COLUMN IF NOT EXISTS "Role" VARCHAR(50) NOT NULL DEFAULT 'Applicant';
 
         -- 3. Unique index on Email
         CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Email"
@@ -770,18 +774,34 @@ static async Task SeedDefaultUsersAsync(IServiceProvider services, ILogger logge
     var studentEmail = "student@university.edu";
     var studentPasswordHash = BCrypt.Net.BCrypt.HashPassword("Student123!", 12);
 
+    var librarianEmail = "librarian@university.edu";
+    var librarianPasswordHash = BCrypt.Net.BCrypt.HashPassword("Librarian123!", 12);
+
+    var governanceEmail = "governance@university.edu";
+    var governancePasswordHash = BCrypt.Net.BCrypt.HashPassword("Governance123!", 12);
+
+    var platformEmail = "platform@university.edu";
+    var platformPasswordHash = BCrypt.Net.BCrypt.HashPassword("Platform123!", 12);
+
+    var securityEmail = "security@university.edu";
+    var securityPasswordHash = BCrypt.Net.BCrypt.HashPassword("Security123!", 12);
+
     var sql = """
-        INSERT INTO identity."Users" ("Id", "Email", "PasswordHash", "FirstName", "LastName", "IsActive", "CreatedOnUtc")
-        VALUES 
-            ('00000000-0000-0000-0000-000000000001', @AdminEmail, @AdminHash, 'System', 'Admin', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000002', @FacultyEmail, @FacultyHash, 'Dr. Sarah', 'Jenkins', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000003', @AdmissionsEmail, @AdmissionsHash, 'Admissions', 'Officer', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000004', @ApplicantEmail, @ApplicantHash, 'John', 'Doe', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000005', @FinanceEmail, @FinanceHash, 'Finance', 'Cashier', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000006', @RegistrarEmail, @RegistrarHash, 'Registrar', 'Admin', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000007', @AlexEmail, @AlexHash, 'Alex', 'Rivera', TRUE, NOW()),
-            ('00000000-0000-0000-0000-000000000008', @StudentEmail, @StudentHash, 'Alexandria', 'Vance', TRUE, NOW())
-        ON CONFLICT ("Email") DO NOTHING;
+        INSERT INTO identity."Users" ("Id", "Email", "PasswordHash", "FirstName", "LastName", "Role", "IsActive", "CreatedOnUtc")
+        VALUES
+            ('00000000-0000-0000-0000-000000000001', @AdminEmail, @AdminHash, 'System', 'Admin', 'Admin', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000002', @FacultyEmail, @FacultyHash, 'Dr. Sarah', 'Jenkins', 'Faculty', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000003', @AdmissionsEmail, @AdmissionsHash, 'Admissions', 'Officer', 'Admissions', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000004', @ApplicantEmail, @ApplicantHash, 'John', 'Doe', 'Applicant', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000005', @FinanceEmail, @FinanceHash, 'Finance', 'Cashier', 'Finance', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000006', @RegistrarEmail, @RegistrarHash, 'Registrar', 'Admin', 'Registrar', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000007', @AlexEmail, @AlexHash, 'Alex', 'Rivera', 'Student', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000008', @StudentEmail, @StudentHash, 'Alexandria', 'Vance', 'Student', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000009', @LibrarianEmail, @LibrarianHash, 'Chief', 'Librarian', 'Librarian', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000010', @GovernanceEmail, @GovernanceHash, 'Governance', 'Officer', 'Governance', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000011', @PlatformEmail, @PlatformHash, 'Platform', 'Administrator', 'PlatformAdmin', TRUE, NOW()),
+            ('00000000-0000-0000-0000-000000000012', @SecurityEmail, @SecurityHash, 'Campus', 'Security', 'Security', TRUE, NOW())
+        ON CONFLICT ("Email") DO UPDATE SET "Role" = EXCLUDED."Role";
         """;
 
     await using var cmd = new NpgsqlCommand(sql, conn);
@@ -801,6 +821,14 @@ static async Task SeedDefaultUsersAsync(IServiceProvider services, ILogger logge
     cmd.Parameters.AddWithValue("AlexHash", alexPasswordHash);
     cmd.Parameters.AddWithValue("StudentEmail", studentEmail);
     cmd.Parameters.AddWithValue("StudentHash", studentPasswordHash);
+    cmd.Parameters.AddWithValue("LibrarianEmail", librarianEmail);
+    cmd.Parameters.AddWithValue("LibrarianHash", librarianPasswordHash);
+    cmd.Parameters.AddWithValue("GovernanceEmail", governanceEmail);
+    cmd.Parameters.AddWithValue("GovernanceHash", governancePasswordHash);
+    cmd.Parameters.AddWithValue("PlatformEmail", platformEmail);
+    cmd.Parameters.AddWithValue("PlatformHash", platformPasswordHash);
+    cmd.Parameters.AddWithValue("SecurityEmail", securityEmail);
+    cmd.Parameters.AddWithValue("SecurityHash", securityPasswordHash);
 
     var rows = await cmd.ExecuteNonQueryAsync();
     Console.WriteLine($"Seeded {rows} new default user(s).");

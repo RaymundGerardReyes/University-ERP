@@ -1,9 +1,11 @@
 namespace IdentityAccess.Presentation.Endpoints;
 
+using IdentityAccess.Application.Features.AuthenticateUser;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using IdentityAccess.Application.Features.AuthenticateUser;
+using System;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -26,33 +28,40 @@ public class LoginEndpoint : ControllerBase
     public async Task<IActionResult> Login([FromBody] AuthenticateUserQuery query, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(query, cancellationToken);
-        
+
         if (result.IsSuccess)
         {
             var host = Request.Host.Host;
-            var domain = "localhost";
-            if (!host.Contains("localhost"))
+            var isLocalOrIp = string.IsNullOrWhiteSpace(host)
+                || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+                || IPAddress.TryParse(host, out _);
+
+            string? domain = null;
+            if (!isLocalOrIp)
             {
                 var parts = host.Split('.');
                 if (parts.Length >= 2)
                 {
-                    domain = "." + parts[parts.Length - 2] + "." + parts[parts.Length - 1];
+                    domain = "." + parts[^2] + "." + parts[^1];
                 }
             }
 
+            // Omit Domain on localhost/IPs per RFC 6265; set cross-subdomain cookie only on real domains
             var cookieOptions = new CookieOptions
             {
                 HttpOnly = true,
-                Secure = true, // Cloudflare tunnel enforces HTTPS
-                SameSite = SameSiteMode.Lax, // Lax allows cross-subdomain navigation to send the cookie
+                Secure = Request.IsHttps || !isLocalOrIp,
+                SameSite = SameSiteMode.Lax,
                 Expires = DateTimeOffset.UtcNow.AddHours(8),
-                Domain = domain // CRITICAL: Allow cookie to be sent across all portals
+                Domain = domain
             };
+
             Response.Cookies.Append("AuthToken", result.Value.Token, cookieOptions);
             return Ok(result.Value);
         }
 
-        if (result.Error.Code == "Auth.InvalidCredentials")
+        if (result.Error.Code is "Auth.InvalidCredentials" or "Auth.AccountInactive")
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { code = result.Error.Code, message = result.Error.Description });
         }

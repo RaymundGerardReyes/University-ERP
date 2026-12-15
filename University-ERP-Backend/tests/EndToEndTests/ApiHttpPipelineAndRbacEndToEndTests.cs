@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Library.Infrastructure.Persistence;
 using Payroll.Infrastructure.Persistence;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -61,6 +62,12 @@ public sealed class UniversityErpApiFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(PayrollDbContext));
             services.AddDbContext<PayrollDbContext>(options =>
                 options.UseInMemoryDatabase("UniversityErp_E2E_Payroll"));
+
+            services.RemoveAll(typeof(IDbContextOptionsConfiguration<LibraryDbContext>));
+            services.RemoveAll(typeof(DbContextOptions<LibraryDbContext>));
+            services.RemoveAll(typeof(LibraryDbContext));
+            services.AddDbContext<LibraryDbContext>(options =>
+                options.UseInMemoryDatabase("UniversityErp_E2E_Library"));
         });
     }
 
@@ -298,6 +305,64 @@ public sealed class ApiHttpPipelineAndRbacEndToEndTests
         studentReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
         var studentResp = await _client.SendAsync(studentReq);
         studentResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    [Trait("Category", "Regression")]
+    public async Task Regression_TrackA_PlatformGovernanceLibraryAndValidateSessionPolicies_EnforceFailClosedRbac()
+    {
+        // 1. Platform admin roles blocked for Student & Applicant, allowed for Admin
+        using var studentRolesReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/identity/admin/roles");
+        studentRolesReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        (await _client.SendAsync(studentRolesReq)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var adminRolesReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/identity/admin/roles");
+        adminRolesReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Admin"));
+        (await _client.SendAsync(adminRolesReq)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // 2. Governance active workflows blocked for Student, allowed for Governance
+        using var studentGovReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/governance/workflows/active");
+        studentGovReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        (await _client.SendAsync(studentGovReq)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var govReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/governance/workflows/active");
+        govReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Governance"));
+        (await _client.SendAsync(govReq)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // 3. Library split policy: Student can GET catalog, blocked from POST catalog; Librarian allowed
+        using var studentLibGet = new HttpRequestMessage(HttpMethod.Get, "/api/v1/library/catalog");
+        studentLibGet.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        (await _client.SendAsync(studentLibGet)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var studentLibPost = new HttpRequestMessage(HttpMethod.Post, "/api/v1/library/catalog")
+        {
+            Content = new StringContent("{\"title\":\"Clean Architecture\",\"author\":\"Robert Martin\",\"isbn\":\"978-0134494166\",\"itemType\":\"Book\"}", Encoding.UTF8, "application/json")
+        };
+        studentLibPost.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        (await _client.SendAsync(studentLibPost)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var librarianLibPost = new HttpRequestMessage(HttpMethod.Post, "/api/v1/library/catalog")
+        {
+            Content = new StringContent("{\"title\":\"Clean Architecture\",\"author\":\"Robert Martin\",\"isbn\":\"978-0134494166\",\"itemType\":\"Book\"}", Encoding.UTF8, "application/json")
+        };
+        librarianLibPost.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Librarian"));
+        (await _client.SendAsync(librarianLibPost)).StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+
+        // 4. ValidateSessionEndpoint returns 403 (not 500) on unknown portal target & enforces Platform policy
+        using var unknownPortalReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/identity/validate");
+        unknownPortalReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Admin"));
+        unknownPortalReq.Headers.Add("X-Portal-Target", "UnknownPortal");
+        (await _client.SendAsync(unknownPortalReq)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var studentPlatformReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/identity/validate");
+        studentPlatformReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("Student"));
+        studentPlatformReq.Headers.Add("X-Portal-Target", "Platform");
+        (await _client.SendAsync(studentPlatformReq)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var platformAdminReq = new HttpRequestMessage(HttpMethod.Get, "/api/v1/platform/identity/validate");
+        platformAdminReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", UniversityErpApiFactory.CreateJwt("PlatformAdmin"));
+        platformAdminReq.Headers.Add("X-Portal-Target", "Platform");
+        (await _client.SendAsync(platformAdminReq)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

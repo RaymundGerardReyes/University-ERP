@@ -289,5 +289,13 @@
     <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Infrastructure/Enrollment.Infrastructure.csproj" />
     <Project Path="University-ERP-Backend/src/Modules/Academic/Enrollment/Enrollment.Presentation/Enrollment.Presentation.csproj" />
   </Folder>
+  <Folder Name="/University-ERP-Backend/src/Modules/Platform/" />
+  <Folder Name="/University-ERP-Backend/src/Modules/Platform/IdentityAccess/">
+    <Project Path="University-ERP-Backend/src/Modules/Platform/IdentityAccess/IdentityAccess.Application/IdentityAccess.Application.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Platform/IdentityAccess/IdentityAccess.Contracts/IdentityAccess.Contracts.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Platform/IdentityAccess/IdentityAccess.Domain/IdentityAccess.Domain.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Platform/IdentityAccess/IdentityAccess.Infrastructure/IdentityAccess.Infrastructure.csproj" />
+    <Project Path="University-ERP-Backend/src/Modules/Platform/IdentityAccess/IdentityAccess.Tests/IdentityAccess.Tests.csproj" />
+  </Folder>
   <Folder Name="/University-ERP-Backend/src/SharedKernel/" />
 </Solution>

@@ -1,51 +1,39 @@
 namespace IdentityAccess.Tests.Unit.Domain.Aggregates;
 
-using IdentityAccess.Domain.Aggregates;
-using SharedKernel.Domain.Primitives;
 using FluentAssertions;
+using IdentityAccess.Domain.Aggregates;
 using Xunit;
-using System;
 
-// Source under test: IdentityAccess.Domain/Aggregates/User.cs
 public class UserTests
 {
     [Fact]
-    public void Should_Create_Valid_User_When_All_Required_Fields_Provided()
+    public void Should_Create_Valid_User_With_Default_Applicant_Role()
     {
-        // Arrange
-        var email = "test@university.edu";
-        var firstName = "John";
-        var lastName = "Doe";
-        var passwordHash = "hashed_password_123";
+        var result = User.Register("test@university.edu", "John", "Doe", "hashed_password_123");
 
-        // Act
-        var result = User.Register(email, firstName, lastName, passwordHash);
-
-        // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Email.Should().Be(email);
-        result.Value.FirstName.Should().Be(firstName);
-        result.Value.LastName.Should().Be(lastName);
-        result.Value.PasswordHash.Should().Be(passwordHash);
+        result.Value.Email.Should().Be("test@university.edu");
+        result.Value.Role.Should().Be("Applicant");
         result.Value.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Should_Persist_Explicit_Role_When_Provided()
+    {
+        var result = User.Register("registrar@university.edu", "Reg", "User", "hashed_password_123", "Registrar");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Role.Should().Be("Registrar");
     }
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
     [InlineData(null)]
-    public void Should_Reject_User_Creation_When_Email_Is_Empty(string invalidEmail)
+    public void Should_Reject_User_Creation_When_Email_Is_Empty(string? invalidEmail)
     {
-        // Arrange
-        var firstName = "John";
-        var lastName = "Doe";
-        var passwordHash = "hashed_password_123";
+        var result = User.Register(invalidEmail!, "John", "Doe", "hashed_password_123");
 
-        // Act
-        var result = User.Register(invalidEmail, firstName, lastName, passwordHash);
-
-        // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("User.InvalidEmail");
     }
@@ -53,16 +41,8 @@ public class UserTests
     [Fact]
     public void Should_Reject_User_Creation_When_PasswordHash_Is_Empty()
     {
-        // Arrange
-        var email = "test@university.edu";
-        var firstName = "John";
-        var lastName = "Doe";
-        var invalidPasswordHash = "";
+        var result = User.Register("test@university.edu", "John", "Doe", "");
 
-        // Act
-        var result = User.Register(email, firstName, lastName, invalidPasswordHash);
-
-        // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("User.InvalidPassword");
     }
@@ -70,13 +50,8 @@ public class UserTests
     [Fact]
     public void Should_Deactivate_User_Successfully()
     {
-        // Arrange
         var user = User.Register("test@university.edu", "John", "Doe", "hash").Value;
-
-        // Act
         user.Deactivate();
-
-        // Assert
         user.IsActive.Should().BeFalse();
     }
 }

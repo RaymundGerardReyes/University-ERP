@@ -1,11 +1,11 @@
 namespace IdentityAccess.Application.EventHandlers.IntegrationEventHandlers;
 
-using MediatR;
 using global::Contracts.IntegrationEvents.StudentLifecycle;
 using IdentityAccess.Application.Features.RegisterUser;
+using MediatR;
+using Microsoft.Extensions.Logging;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 
 public sealed class StudentEnrolledIntegrationEventConsumer : INotificationHandler<StudentEnrolledIntegrationEvent>
 {
@@ -22,18 +22,16 @@ public sealed class StudentEnrolledIntegrationEventConsumer : INotificationHandl
     {
         _logger.LogInformation("Auto-provisioning Identity for newly enrolled student: {StudentId}", notification.GeneratedStudentId);
 
-        // Generate a standard university email based on the new Student ID
-        var institutionalEmail = $"student.{notification.GeneratedStudentId.ToLower()}@university.edu";
+        var institutionalEmail = $"student.{notification.GeneratedStudentId.ToLowerInvariant()}@university.edu";
 
-        // Dispatch the existing CQRS command to register the user securely
         var command = new RegisterUserCommand(
-            institutionalEmail, 
-            "New", 
-            "Student", 
-            "Welcome@2026!" // Default secure password
+            institutionalEmail,
+            "New",
+            "Student",
+            "Welcome@2026!",
+            Role: "Student"
         );
 
-        // This command internally hashes the password and publishes the UserRegisteredIntegrationEvent
         await _sender.Send(command, cancellationToken);
     }
 }

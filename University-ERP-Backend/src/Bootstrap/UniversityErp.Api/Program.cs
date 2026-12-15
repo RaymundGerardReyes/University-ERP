@@ -161,6 +161,14 @@ try
         options.AddPolicy("Portal.FacultyOrRegistrar.Access", policy => policy.RequireRole("Faculty", "Registrar", "Admin"));
         options.AddPolicy("Portal.Registrar.Access", policy => policy.RequireRole("Registrar", "Admin"));
         options.AddPolicy("Portal.Curriculum.Read", policy => policy.RequireRole("Applicant", "Student", "Faculty", "Admissions", "Registrar", "Admin"));
+        options.AddPolicy("Portal.Platform.Access", policy => policy.RequireRole("PlatformAdmin", "Admin"));
+        options.AddPolicy("Portal.Identity.Access", policy => policy.RequireAuthenticatedUser());
+        options.AddPolicy("Portal.Governance.Access", policy => policy.RequireRole("Governance", "Admin"));
+        options.AddPolicy("Portal.GovernanceOrSecurity.Access", policy => policy.RequireRole("Governance", "Security", "Admin"));
+        options.AddPolicy("Portal.Library.Access", policy => policy.RequireRole("Student", "Faculty", "Librarian", "Registrar", "Admin"));
+        options.AddPolicy("Portal.LibraryAdmin.Access", policy => policy.RequireRole("Librarian", "Admin"));
+        options.AddPolicy("Portal.Security.Access", policy => policy.RequireRole("Security", "Admin"));
+        options.AddPolicy("Portal.StudentLifecycle.Access", policy => policy.RequireRole("Student", "Faculty", "Admissions", "Registrar", "Admin"));
     });
 
     var app = builder.Build();
